@@ -1,0 +1,355 @@
+import React from 'react';
+import {
+  Calendar,
+  ChevronDown,
+  FileText,
+  Table,
+  Bell,
+  TrendingUp,
+  RefreshCw,
+  BrainCircuit,
+  AlertTriangle,
+  ArrowRight,
+  Sparkles,
+  HelpCircle,
+  Banknote,
+  CheckCircle2,
+  Edit3,
+  XCircle,
+  Wand2
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell
+} from 'recharts';
+import { toast } from 'sonner';
+
+const trendData = [
+  { name: '10月1日', inbound: 4000, outbound: 2400 },
+  { name: '10月5日', inbound: 3000, outbound: 1398 },
+  { name: '10月10日', inbound: 2000, outbound: 9800 },
+  { name: '10月15日', inbound: 2780, outbound: 3908 },
+  { name: '10月20日', inbound: 1890, outbound: 4800 },
+  { name: '10月25日', inbound: 2390, outbound: 3800 },
+  { name: '10月31日', inbound: 3490, outbound: 4300 },
+];
+
+const categoryData = [
+  { name: '手工扭扭棒', value: 45, color: '#ab2c5d' },
+  { name: '进口马海毛', value: 30, color: '#feb300' },
+  { name: '亚克力散珠', value: 15, color: '#ef6b44' },
+  { name: '其他耗材', value: 10, color: '#e2e2e2' },
+];
+
+export default function Analytics() {
+  return (
+    <div className="p-8">
+      {/* TopAppBar */}
+      <header className="flex justify-between items-center mb-8 sticky top-0 z-40 bg-white/80 backdrop-blur-xl -mx-8 px-8 py-4 border-b border-zinc-100/50">
+        <div className="flex items-center gap-4">
+          <h2 className="text-2xl font-bold font-headline bg-gradient-to-r from-pink-600 to-rose-400 bg-clip-text text-transparent">数据分析中心</h2>
+          <div className="h-6 w-[1px] bg-zinc-200 mx-2"></div>
+          <div className="flex items-center gap-2 bg-zinc-100 px-4 py-2 rounded-full cursor-pointer hover:bg-zinc-200 transition-colors">
+            <Calendar size={14} className="text-zinc-500" />
+            <span className="text-xs font-bold text-zinc-600">2023年10月1日 - 2023年10月31日</span>
+            <ChevronDown size={14} className="text-zinc-500" />
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex gap-2">
+            <button 
+              onClick={() => toast.success('PDF 报告导出任务已加入队列')}
+              className="px-4 py-2 bg-white text-zinc-700 rounded-full text-xs font-bold flex items-center gap-2 hover:bg-zinc-50 transition-colors shadow-sm border border-zinc-100"
+            >
+              <FileText size={14} /> PDF 导出
+            </button>
+            <button 
+              onClick={() => toast.success('Excel 报告导出任务已加入队列')}
+              className="px-4 py-2 bg-primary text-white rounded-full text-xs font-bold flex items-center gap-2 hover:bg-primary/90 transition-opacity shadow-sm shadow-primary/20"
+            >
+              <Table size={14} /> Excel 导出
+            </button>
+          </div>
+          <div className="flex items-center gap-3 border-l border-zinc-200 pl-4">
+            <button 
+              onClick={() => toast.info('暂无新通知')}
+              className="relative rounded-full p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-primary"
+            >
+              <Bell size={20} />
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary"></span>
+            </button>
+            <img
+              src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100"
+              alt="User"
+              className="h-8 w-8 rounded-full object-cover ring-2 ring-primary-fixed"
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Summary Cards Bento Grid */}
+      <section className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <MetricCard 
+          title="总库存估值" 
+          value="¥128,450" 
+          trend="较上月 +12.5%" 
+          icon={<Banknote size={24} />} 
+          iconBg="bg-pink-50" 
+          iconColor="text-primary" 
+        />
+        <MetricCard 
+          title="月度周转率" 
+          value={<>4.2<span className="text-lg font-normal ml-1 text-zinc-400 italic">次/月</span></>} 
+          trend="行业平均 3.5" 
+          icon={<RefreshCw size={24} />} 
+          iconBg="bg-amber-50" 
+          iconColor="text-amber-600" 
+        />
+        <MetricCard 
+          title="AI 识别精度" 
+          value="98.5%" 
+          trend="全自动识别覆盖率 94%" 
+          icon={<BrainCircuit size={24} />} 
+          iconBg="bg-primary-container/20" 
+          iconColor="text-primary" 
+          trendIcon={<Wand2 size={14} />}
+          trendColor="text-zinc-500"
+        />
+        <div 
+          onClick={() => toast.info('正在加载缺口明细...')}
+          className="bg-white p-6 rounded-2xl shadow-sm border border-zinc-100 flex flex-col justify-between group hover:-translate-y-1 transition-transform border-r-4 border-r-[#a83815] cursor-pointer"
+        >
+          <div className="flex justify-between items-start">
+            <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest font-headline">库存缺口预警</span>
+            <div className="p-2 bg-[#ffdbd1] rounded-lg text-[#a83815]">
+              <AlertTriangle size={20} fill="currentColor" />
+            </div>
+          </div>
+          <div className="mt-4">
+            <div className="text-3xl font-extrabold text-[#a83815] font-headline">14 <span className="text-sm font-normal text-zinc-400">项待补货</span></div>
+            <div className="flex items-center gap-1 text-xs text-[#a83815] mt-2 font-bold cursor-pointer hover:underline">
+              <span>点击查看明细</span>
+              <ArrowRight size={12} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-12 gap-8">
+        {/* Inventory Trend Chart */}
+        <div className="col-span-8 bg-white p-8 rounded-2xl shadow-sm border border-zinc-100">
+          <div className="flex justify-between items-end mb-8">
+            <div>
+              <h3 className="text-xl font-bold font-headline text-on-surface">出入库趋势统计</h3>
+              <p className="text-sm text-zinc-500 mt-1">最近 30 天的动态库存流向</p>
+            </div>
+            <div className="flex gap-4">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-primary"></span>
+                <span className="text-xs text-zinc-600 font-bold">入库量</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-zinc-200"></span>
+                <span className="text-xs text-zinc-600 font-bold">出库量</span>
+              </div>
+            </div>
+          </div>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={trendData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f4f4f5" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#a1a1aa', fontWeight: 'bold' }} dy={10} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#a1a1aa', fontWeight: 'bold' }} />
+                <Tooltip 
+                  cursor={{ fill: '#f4f4f5' }}
+                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                />
+                <Bar dataKey="inbound" fill="#ab2c5d" radius={[4, 4, 0, 0]} barSize={24} />
+                <Bar dataKey="outbound" fill="#e4e4e7" radius={[4, 4, 0, 0]} barSize={24} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Category Donut Chart */}
+        <div className="col-span-4 bg-white p-8 rounded-2xl shadow-sm border border-zinc-100">
+          <h3 className="text-xl font-bold font-headline text-on-surface mb-6">品类占比分布</h3>
+          <div className="relative w-48 h-48 mx-auto mb-8">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={categoryData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={80}
+                  paddingAngle={5}
+                  dataKey="value"
+                  stroke="none"
+                >
+                  {categoryData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span className="text-3xl font-extrabold font-headline text-on-surface">24</span>
+              <span className="text-[10px] text-zinc-400 uppercase font-bold tracking-widest">分类总数</span>
+            </div>
+          </div>
+          <div className="space-y-4">
+            {categoryData.map((item, index) => (
+              <div key={index} className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></span>
+                  <span className="text-sm font-bold text-zinc-700">{item.name}</span>
+                </div>
+                <span className="text-sm font-extrabold font-headline text-on-surface">{item.value}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Top Consumed & AI Performance */}
+        <div className="col-span-8 grid grid-cols-2 gap-8">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-zinc-100">
+            <h3 className="text-lg font-bold font-headline text-on-surface mb-6">高频消耗耗材 Top 5</h3>
+            <div className="space-y-6">
+              <ProgressBar label="1. 极光粉扭扭棒" value="852 Unit" percentage="85%" />
+              <ProgressBar label="2. 纯白羊毛条" value="640 Unit" percentage="64%" />
+              <ProgressBar label="3. 0.5mm 铜丝" value="512 Unit" percentage="51%" />
+              <ProgressBar label="4. 热熔胶棒(细)" value="420 Unit" percentage="42%" />
+            </div>
+          </div>
+          
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-zinc-100">
+            <h3 className="text-lg font-bold font-headline text-on-surface mb-6">AI 视觉识别效能</h3>
+            <div className="flex items-center gap-6 mb-8">
+              <div className="p-4 bg-pink-50 rounded-2xl">
+                <BrainCircuit className="text-primary" size={32} />
+              </div>
+              <div>
+                <div className="text-3xl font-black font-headline text-on-surface">15.4k</div>
+                <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">本月扫描总量</p>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <PerformanceRow label="自动录入成功" value="92.4%" icon={<CheckCircle2 size={20} />} color="text-emerald-500" />
+              <PerformanceRow label="人工核对修正" value="6.1%" icon={<Edit3 size={20} />} color="text-amber-500" />
+              <PerformanceRow label="无法识别" value="1.5%" icon={<XCircle size={20} />} color="text-rose-500" />
+            </div>
+          </div>
+        </div>
+
+        {/* AI Insights Panel */}
+        <div className="col-span-4 flex flex-col gap-6">
+          <div className="bg-gradient-to-br from-zinc-900 to-zinc-800 p-8 rounded-2xl text-white shadow-xl">
+            <div className="flex items-center gap-3 mb-6">
+              <Sparkles className="text-pink-400" size={24} />
+              <h3 className="text-lg font-bold font-headline">AI 智能补货建议</h3>
+            </div>
+            <div className="space-y-4">
+              <InsightCard 
+                title="物料：天蓝色细绒扭扭棒" 
+                badge="高危" 
+                badgeColor="bg-amber-500" 
+                desc="基于过去14天日均20%的消耗增长，预计库存将在 3 天内耗尽。建议补货 500 单位以维持正常运转。" 
+              />
+              <InsightCard 
+                title="策略：季节性备货提醒" 
+                badge="建议" 
+                badgeColor="bg-emerald-500" 
+                desc="双十一手作高峰将至，历史数据显示“珠光红色”系列耗材需求将提升 150%，建议提前 10 天增加库存冗余。" 
+              />
+            </div>
+            <button 
+              onClick={() => toast.success('已生成一键采购单，请前往采购模块确认')}
+              className="w-full mt-6 py-3 border-2 border-white/20 rounded-full text-sm font-bold hover:bg-white hover:text-black transition-all active:scale-95"
+            >
+              执行一键采购
+            </button>
+          </div>
+          
+          <div 
+            onClick={() => toast.info('正在连接数据分析专家...')}
+            className="bg-white p-6 rounded-2xl shadow-sm border border-zinc-100 flex items-center justify-center relative overflow-hidden h-32 group cursor-pointer"
+          >
+            <div className="absolute inset-0 bg-gradient-to-r from-pink-50 to-rose-50 opacity-50 group-hover:opacity-100 transition-opacity"></div>
+            <div className="relative z-10 flex flex-col items-center">
+              <HelpCircle className="text-primary mb-2" size={24} />
+              <p className="text-sm font-bold text-zinc-800">需要深度定制报表？</p>
+              <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-bold mt-1">咨询数据分析专家</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ title, value, trend, icon, iconBg, iconColor, trendIcon = <TrendingUp size={14} />, trendColor = "text-emerald-600" }: any) {
+  return (
+    <div className="bg-white p-6 rounded-2xl shadow-sm border border-zinc-100 flex flex-col justify-between group hover:-translate-y-1 transition-transform">
+      <div className="flex justify-between items-start">
+        <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest font-headline">{title}</span>
+        <div className={`p-2 rounded-xl ${iconBg} ${iconColor}`}>
+          {icon}
+        </div>
+      </div>
+      <div className="mt-4">
+        <div className="text-3xl font-extrabold font-headline text-on-surface">{value}</div>
+        <div className={`flex items-center gap-1 text-xs mt-2 font-bold ${trendColor}`}>
+          {trendIcon}
+          <span>{trend}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProgressBar({ label, value, percentage }: any) {
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-zinc-500">
+        <span className="text-on-surface">{label}</span>
+        <span className="text-primary">{value}</span>
+      </div>
+      <div className="h-2 w-full bg-zinc-100 rounded-full overflow-hidden">
+        <div className="h-full bg-primary rounded-full transition-all duration-1000" style={{ width: percentage }}></div>
+      </div>
+    </div>
+  );
+}
+
+function PerformanceRow({ label, value, icon, color }: any) {
+  return (
+    <div className="p-4 bg-zinc-50 rounded-xl flex items-center justify-between border border-zinc-100">
+      <div className="flex items-center gap-3">
+        <span className={color}>{icon}</span>
+        <span className="text-sm font-bold text-on-surface">{label}</span>
+      </div>
+      <span className="text-sm font-extrabold font-headline text-on-surface">{value}</span>
+    </div>
+  );
+}
+
+function InsightCard({ title, badge, badgeColor, desc }: any) {
+  return (
+    <div className="bg-white/10 p-4 rounded-xl border border-white/10 backdrop-blur-sm">
+      <div className="flex justify-between items-start mb-2">
+        <h4 className="text-sm font-bold text-pink-300">{title}</h4>
+        <span className={`text-[10px] ${badgeColor} px-2 py-0.5 rounded text-black font-extrabold tracking-wider`}>{badge}</span>
+      </div>
+      <p className="text-xs text-zinc-300 leading-relaxed font-medium">{desc}</p>
+    </div>
+  );
+}
