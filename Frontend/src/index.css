@@ -5,35 +5,101 @@
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
   --font-headline: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #ab2c5d;
-  --color-primary-container: #f06292;
-  --color-on-primary-container: #5e002b;
-  --color-primary-fixed: #ffd9e1;
-  --color-on-primary: #ffffff;
+  --color-primary: var(--primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-primary-fixed: var(--primary-fixed);
+  --color-on-primary: var(--on-primary);
 
-  --color-secondary: #7e5700;
-  --color-secondary-container: #feb300;
-  --color-on-secondary-container: #6a4800;
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
 
-  --color-tertiary: #a83815;
-  --color-tertiary-container: #ef6b44;
-  --color-on-tertiary-container: #581300;
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
 
-  --color-error: #ba1a1a;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
+  --color-error: var(--error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
 
-  --color-background: #f9f9f9;
-  --color-surface: #f9f9f9;
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f3f3f3;
-  --color-surface-container: #eeeeee;
-  --color-surface-container-high: #e8e8e8;
+  --color-background: var(--bg-color);
+  --color-surface: var(--surface-color);
+  --color-surface-container-lowest: var(--surface-lowest);
+  --color-surface-container-low: var(--surface-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-high);
 
-  --color-on-surface: #1a1c1c;
-  --color-on-surface-variant: #574146;
-  --color-outline: #8a7176;
-  --color-outline-variant: #ddbfc5;
+  --color-on-surface: var(--on-surface-color);
+  --color-on-surface-variant: var(--on-surface-variant-color);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+}
+
+:root {
+  --bg-color: #f9f9f9;
+  --surface-color: #f9f9f9;
+  --surface-lowest: #ffffff;
+  --surface-low: #f3f3f3;
+  --surface-container: #eeeeee;
+  --surface-high: #e8e8e8;
+  --on-surface-color: #1a1c1c;
+  --on-surface-variant-color: #574146;
+  
+  --primary: #ab2c5d;
+  --primary-container: #f06292;
+  --on-primary-container: #5e002b;
+  --primary-fixed: #ffd9e1;
+  --on-primary: #ffffff;
+
+  --secondary: #7e5700;
+  --secondary-container: #feb300;
+  --on-secondary-container: #6a4800;
+
+  --tertiary: #a83815;
+  --tertiary-container: #ef6b44;
+  --on-tertiary-container: #581300;
+
+  --error: #ba1a1a;
+  --error-container: #ffdad6;
+  --on-error-container: #93000a;
+
+  --outline: #8a7176;
+  --outline-variant: #ddbfc5;
+}
+
+:root.dark {
+  /* Inspired by the provided image: dark warm tones, peach, gold, terracotta */
+  --bg-color: #0d0a09;
+  --surface-color: #14100f;
+  --surface-lowest: #0a0807;
+  --surface-low: #1c1514;
+  --surface-container: #261d1b;
+  --surface-high: #332624;
+  
+  --on-surface-color: #f5e6df;
+  --on-surface-variant-color: #d1b8b0;
+  
+  --primary: #e8a598; /* Soft peach/pink */
+  --primary-container: #5c3126;
+  --on-primary-container: #fcece8;
+  --primary-fixed: #4a251c;
+  --on-primary: #2e150f;
+
+  --secondary: #e6c598; /* Pale gold */
+  --secondary-container: #5c4826;
+  --on-secondary-container: #fdf3e1;
+
+  --tertiary: #c98273; /* Terracotta/Rose */
+  --tertiary-container: #542d25;
+  --on-tertiary-container: #f5d6d0;
+
+  --error: #ffb4ab;
+  --error-container: #93000a;
+  --on-error-container: #ffdad6;
+
+  --outline: #705852;
+  --outline-variant: #4a3834;
 }
 
 body {
