@@ -1,11 +1,8 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Scan,
   ClipboardList,
   Pause,
-  Shapes,
-  GripHorizontal,
-  Palette,
   CloudUpload,
   Download,
   Search,
@@ -14,8 +11,26 @@ import {
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { RECOGNITION_RECORDS, STOCKTAKE_COMPARISONS, STOCKTAKE_SUMMARY } from '../lib/operationsData';
+import { materialImage } from '../lib/materialImage';
 
 export default function Stocktake() {
+  const [onlyDiff, setOnlyDiff] = useState(false);
+  const comparisonRows = useMemo(
+    () => (onlyDiff ? STOCKTAKE_COMPARISONS.filter((item) => item.status !== 'normal') : STOCKTAKE_COMPARISONS),
+    [onlyDiff]
+  );
+  const recognizedItems = useMemo(() => {
+    const map = new Map<string, { name: string; image: string; quantity: number }>();
+    RECOGNITION_RECORDS.slice(0, 18).forEach((item) => {
+      const prev = map.get(item.name);
+      if (!prev) {
+        map.set(item.name, { name: item.name, image: item.image, quantity: item.quantity });
+      }
+    });
+    return Array.from(map.values()).slice(0, 5);
+  }, []);
+
   return (
     <>
       {/* Header */}
@@ -44,13 +59,6 @@ export default function Stocktake() {
             </button>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-3 ml-4 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
-          </div>
         </div>
       </header>
 
@@ -68,19 +76,19 @@ export default function Stocktake() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-on-surface-variant">负责人</span>
-                  <span className="font-semibold text-on-surface">张立功 (工号: 8829)</span>
+                  <span className="font-semibold text-on-surface">{STOCKTAKE_SUMMARY.owner}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-on-surface-variant">开始时间</span>
-                  <span className="font-semibold text-on-surface">2023-10-24 09:00</span>
+                  <span className="font-semibold text-on-surface">{STOCKTAKE_SUMMARY.startTime}</span>
                 </div>
                 <div className="pt-4">
                   <div className="mb-2 flex justify-between text-xs font-bold">
-                    <span className="text-primary">已盘比例 68%</span>
+                    <span className="text-primary">已盘比例 {STOCKTAKE_SUMMARY.progress}%</span>
                     <span className="text-on-surface-variant">目标: 100%</span>
                   </div>
                   <div className="h-3 w-full overflow-hidden rounded-full bg-primary-container/30">
-                    <div className="h-full rounded-full bg-primary" style={{ width: '68%' }}></div>
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${STOCKTAKE_SUMMARY.progress}%` }}></div>
                   </div>
                 </div>
               </div>
@@ -108,14 +116,14 @@ export default function Stocktake() {
             {/* Camera Feed */}
             <div className="relative flex h-64 w-full items-center justify-center overflow-hidden bg-zinc-900">
               <img 
-                src="https://images.unsplash.com/photo-1586528116311-b8c04016cece?auto=format&fit=crop&q=80&w=1200" 
+                src={materialImage("拼豆豆子")} 
                 alt="Warehouse Inventory" 
                 className="absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-700 group-hover:scale-105"
               />
               
               {/* Bounding Boxes */}
-              <BoundingBox top="15%" left="25%" width="25%" height="45%" label="羊毛卷 L42 (82%)" color="#feb300" />
-              <BoundingBox top="45%" left="55%" width="30%" height="35%" label="扭扭棒 红色 (96%)" color="#f06292" />
+              <BoundingBox top="15%" left="25%" width="25%" height="45%" label="牛奶棉 (82%)" color="#feb300" />
+              <BoundingBox top="45%" left="55%" width="30%" height="35%" label="扭扭棒 (96%)" color="#f06292" />
               
               <div className="z-20 text-center">
                 <Scan className="mb-2 text-white opacity-50" size={48} />
@@ -126,37 +134,24 @@ export default function Stocktake() {
             <div className="relative z-20 -mt-12 rounded-t-2xl bg-surface-lowest/90 p-6 backdrop-blur-md border-t border-outline-variant">
               <h3 className="mb-4 font-headline text-lg font-bold text-on-surface">当前识别物料 (3)</h3>
               <div className="flex gap-4 overflow-x-auto pb-2">
-                
-                <div className="flex w-48 shrink-0 items-center gap-3 rounded-xl bg-surface-container-low p-3 border border-outline-variant">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-white">
-                    <Shapes size={24} />
+                {recognizedItems.map((item, index) => (
+                  <div
+                    key={item.name}
+                    className={`flex w-48 shrink-0 items-center gap-3 rounded-xl bg-surface-container-low p-3 border ${
+                      index === 1 ? 'border-2 border-secondary' : 'border-outline-variant'
+                    }`}
+                  >
+                    <div className="h-12 w-12 overflow-hidden rounded-lg border border-outline-variant/20">
+                      <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                    </div>
+                    <div>
+                      <p className="truncate text-xs font-bold text-on-surface">{item.name}</p>
+                      <p className={`text-lg font-extrabold ${index === 0 ? 'text-primary' : index === 1 ? 'text-secondary' : 'text-tertiary'}`}>
+                        x {item.quantity}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="truncate text-xs font-bold text-on-surface">奶油色粗羊毛</p>
-                    <p className="text-lg font-extrabold text-primary">x 24</p>
-                  </div>
-                </div>
-
-                <div className="flex w-48 shrink-0 items-center gap-3 rounded-xl border-2 border-secondary bg-surface-container-low p-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-secondary text-on-secondary-container">
-                    <GripHorizontal size={24} />
-                  </div>
-                  <div>
-                    <p className="truncate text-xs font-bold text-on-surface">2mm 红色扭扭棒</p>
-                    <p className="text-lg font-extrabold text-secondary">x 150</p>
-                  </div>
-                </div>
-
-                <div className="flex w-48 shrink-0 items-center gap-3 rounded-xl bg-surface-container-low p-3 border border-outline-variant">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-tertiary text-white">
-                    <Palette size={24} />
-                  </div>
-                  <div>
-                    <p className="truncate text-xs font-bold text-on-surface">混色马赛克瓷砖</p>
-                    <p className="text-lg font-extrabold text-tertiary">x 42</p>
-                  </div>
-                </div>
-
+                ))}
               </div>
             </div>
           </div>
@@ -172,13 +167,13 @@ export default function Stocktake() {
               <h3 className="font-headline text-lg font-bold text-on-surface">库存对比清单</h3>
               <div className="flex gap-2">
                 <button 
-                  onClick={() => toast.success('已显示全部数据')}
+                  onClick={() => setOnlyDiff(false)}
                   className="rounded-full bg-surface-container-low px-4 py-1.5 text-xs font-bold text-on-surface-variant transition-colors hover:bg-surface-container-high"
                 >
                   显示全部
                 </button>
                 <button 
-                  onClick={() => toast.success('已过滤：仅看差异')}
+                  onClick={() => setOnlyDiff(true)}
                   className="rounded-full bg-rose-500/10 px-4 py-1.5 text-xs font-bold text-rose-500 transition-colors hover:bg-rose-500/20"
                 >
                   仅看差异
@@ -198,10 +193,18 @@ export default function Stocktake() {
                   </tr>
                 </thead>
                 <tbody className="text-sm">
-                  <TableRow name="莫兰迪色系毛线 (烟粉)" batch="20231020-01" sysCount="500g" actualCount="480g" status="loss" statusText="盘亏 -20g" />
-                  <TableRow name="进口手工剪刀 (银色)" batch="HW-992-K" sysCount="12 把" actualCount="15 把" status="surplus" statusText="盘盈 +3 把" />
-                  <TableRow name="天然棉麻织带 20mm" batch="COT-LIN-11" sysCount="10 卷" actualCount="10 卷" status="normal" statusText="正常" />
-                  <TableRow name="透明热熔胶棒 7mm" batch="GLUE-B-07" sysCount="200 根" actualCount="188 根" status="loss" statusText="盘亏 -12 根" borderBottom={false} />
+                  {comparisonRows.slice(0, 10).map((row, index) => (
+                    <TableRow
+                      key={row.id}
+                      name={row.name}
+                      batch={row.batch}
+                      sysCount={row.sysCount}
+                      actualCount={row.actualCount}
+                      status={row.status}
+                      statusText={row.statusText}
+                      borderBottom={index !== Math.min(comparisonRows.length, 10) - 1}
+                    />
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -214,13 +217,13 @@ export default function Stocktake() {
             <div className="rounded-2xl border-l-4 border-primary bg-surface-lowest p-6 shadow-sm border-y border-r border-outline-variant">
               <h3 className="mb-6 font-headline text-lg font-bold text-on-surface">差异根因分析</h3>
               <div className="space-y-5">
-                <ProgressRow label="未记录的出库 (42%)" color="bg-primary" percentage="42%" />
+                <ProgressRow label={`未记录的出库 (${Math.max(25, STOCKTAKE_SUMMARY.diffRows * 4)}%)`} color="bg-primary" percentage={`${Math.max(25, STOCKTAKE_SUMMARY.diffRows * 4)}%`} />
                 <ProgressRow label="识别系统误差 (28%)" color="bg-secondary" percentage="28%" />
                 <ProgressRow label="损耗与损坏 (15%)" color="bg-tertiary" percentage="15%" />
               </div>
               <div className="mt-6 rounded-xl border border-tertiary-container/30 bg-tertiary-container/10 p-4">
                 <p className="text-xs font-medium leading-relaxed italic text-on-tertiary-container">
-                  "发现 '烟粉色毛线' 持续出现盘亏，建议检查裁切台最近的物料领用记录。"
+                  {`当前共发现 ${STOCKTAKE_SUMMARY.diffRows} 条差异记录，建议优先核查批次跨度最大的两类物料。`}
                 </p>
               </div>
             </div>

@@ -25,13 +25,6 @@ export default function Settings() {
             </button>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-3 ml-4 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
-          </div>
         </div>
       </header>
       <div className="p-8 max-w-7xl mx-auto space-y-8">

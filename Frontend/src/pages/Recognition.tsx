@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { materialImage } from '../lib/materialImage';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function Recognition() {
@@ -56,13 +57,6 @@ export default function Recognition() {
             </button>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-3 ml-4 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
-          </div>
         </div>
       </header>
 
@@ -82,27 +76,27 @@ export default function Recognition() {
                 <img 
                   alt="Craft materials" 
                   className="w-full h-full object-cover opacity-60" 
-                  src="https://images.unsplash.com/photo-1586528116311-b8c04016cece?auto=format&fit=crop&q=80&w=1200"
+                  src={materialImage("拼豆豆子")}
                 />
                 <div className="absolute inset-0 pointer-events-none p-8">
                   <div className="absolute top-[10%] left-[30%] w-[25%] h-[25%] border-2 border-[#feb300] rounded-sm">
                     <div className="absolute -top-6 left-0 bg-[#feb300] text-black text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      羊毛毡 L42 (88.2%)
+                      牛奶棉 (88.2%)
                     </div>
                   </div>
                   <div className="absolute top-[35%] left-[22%] w-[10%] h-[15%] border-2 border-[#feb300] rounded-sm">
                     <div className="absolute -top-6 left-0 bg-[#feb300] text-black text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      羊毛毡 L42 (88.2%)
+                      冰条线 (90.4%)
                     </div>
                   </div>
                   <div className="absolute top-[20%] right-[10%] w-[35%] h-[25%] border-2 border-[#f06292] rounded-sm">
                     <div className="absolute -top-6 right-0 bg-[#f06292] text-white text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      串珠盒 红色 (98%)
+                      拼豆豆子 (98%)
                     </div>
                   </div>
                   <div className="absolute bottom-[20%] left-[40%] w-[25%] h-[30%] border-2 border-[#feb300] rounded-sm">
                     <div className="absolute -top-6 left-0 bg-[#feb300] text-black text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      剪毛器 L41 (88.2%)
+                      翘头剪刀 (87.6%)
                     </div>
                   </div>
                 </div>
@@ -152,42 +146,40 @@ export default function Recognition() {
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               <ResultCard 
-                name="奶油色粗羊毛" 
-                sku="YRN-101" 
+                name="牛奶棉" 
+                sku="COT-001" 
                 quantity="24" 
                 confidence="98.5%" 
-                image="https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=100" 
+                image={materialImage("牛奶棉")} 
                 color="text-primary"
-                onCorrect={() => handleCorrection({ name: "奶油色粗羊毛", sku: "YRN-101", quantity: "24", confidence: "98.5%", image: "https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=100" })}
+                onCorrect={() => handleCorrection({ name: "牛奶棉", sku: "COT-001", quantity: "24", confidence: "98.5%", image: materialImage("牛奶棉") })}
               />
               <ResultCard 
-                name="樱花粉牛奶棉" 
-                sku="YRN-102" 
+                name="冰条线" 
+                sku="YRN-002" 
                 quantity="12" 
                 confidence="92.1%" 
-                image="https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=100" 
+                image={materialImage("冰条线")} 
                 color="text-primary"
-                onCorrect={() => handleCorrection({ name: "樱花粉牛奶棉", sku: "YRN-102", quantity: "12", confidence: "92.1%", image: "https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=100" })}
+                onCorrect={() => handleCorrection({ name: "冰条线", sku: "YRN-002", quantity: "12", confidence: "92.1%", image: materialImage("冰条线") })}
               />
               <ResultCard 
-                name="2mm 红色粗扭棒" 
-                sku="STM-201" 
+                name="扭扭棒" 
+                sku="TWST-003" 
                 quantity="150" 
                 confidence="88.5%" 
+                image={materialImage("扭扭棒")}
                 color="text-secondary"
-                icon={<Box size={24} />}
-                iconBg="bg-secondary-container"
-                onCorrect={() => handleCorrection({ name: "2mm 红色粗扭棒", sku: "STM-201", quantity: "150", confidence: "88.5%", icon: <Box size={32} />, iconBg: "bg-secondary-container" })}
+                onCorrect={() => handleCorrection({ name: "扭扭棒", sku: "TWST-003", quantity: "150", confidence: "88.5%", image: materialImage("扭扭棒") })}
               />
               <ResultCard 
-                name="混色马赛克瓷砖" 
-                sku="MOS-305" 
+                name="拼豆豆子" 
+                sku="BEAD-004" 
                 quantity="42" 
                 confidence="76.2%" 
+                image={materialImage("拼豆豆子")}
                 color="text-tertiary"
-                icon={<Puzzle size={24} />}
-                iconBg="bg-tertiary-container"
-                onCorrect={() => handleCorrection({ name: "混色马赛克瓷砖", sku: "MOS-305", quantity: "42", confidence: "76.2%", icon: <Puzzle size={32} />, iconBg: "bg-tertiary-container" })}
+                onCorrect={() => handleCorrection({ name: "拼豆豆子", sku: "BEAD-004", quantity: "42", confidence: "76.2%", image: materialImage("拼豆豆子") })}
               />
             </div>
           </div>
@@ -201,11 +193,11 @@ export default function Recognition() {
               <div className="absolute top-0 left-0 h-full bg-primary rounded-full" style={{ width: '60%' }}></div>
             </div>
             <div className="relative flex justify-between items-start">
-              <TimelineItem time="14:05:23" name="奶油色粗羊毛" quantity="24" color="bg-primary" textColor="text-primary" icon={<Flower2 size={16} />} border="border-surface-lowest" />
-              <TimelineItem time="14:05:30" name="扭扭棒 红色" quantity="150" color="bg-secondary" textColor="text-secondary" icon={<Box size={16} />} border="border-surface-lowest" />
-              <TimelineItem time="14:05:33" name="樱花粉牛奶棉" quantity="12" color="bg-primary" textColor="text-primary" icon={<Flower2 size={16} />} border="border-surface-lowest" />
-              <TimelineItem time="14:05:40" name="奶油色粗羊毛" quantity="50" color="bg-secondary" textColor="text-secondary" icon={<Box size={16} />} border="border-surface-container" />
-              <TimelineItem time="14:05:45" name="混色马赛克瓷砖" quantity="42" color="bg-tertiary" textColor="text-tertiary" icon={<Puzzle size={16} />} border="border-surface-container" />
+              <TimelineItem time="14:05:23" name="牛奶棉" quantity="24" color="bg-primary" textColor="text-primary" icon={<Flower2 size={16} />} border="border-surface-lowest" />
+              <TimelineItem time="14:05:30" name="扭扭棒" quantity="150" color="bg-secondary" textColor="text-secondary" icon={<Box size={16} />} border="border-surface-lowest" />
+              <TimelineItem time="14:05:33" name="冰条线" quantity="12" color="bg-primary" textColor="text-primary" icon={<Flower2 size={16} />} border="border-surface-lowest" />
+              <TimelineItem time="14:05:40" name="拼豆豆子" quantity="42" color="bg-tertiary" textColor="text-tertiary" icon={<Puzzle size={16} />} border="border-surface-container" />
+              <TimelineItem time="14:05:45" name="热熔枪" quantity="8" color="bg-secondary" textColor="text-secondary" icon={<Box size={16} />} border="border-surface-container" />
               <div className="flex flex-col items-center w-32 relative z-10">
                 <button 
                   onClick={() => toast.success('已打开手动添加面板')}

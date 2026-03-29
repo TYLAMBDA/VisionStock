@@ -1,10 +1,40 @@
-import React from 'react';
-import { Search, Filter, Download, Calendar, ArrowRight, CheckCircle2, XCircle, AlertCircle, Eye, MoreVertical, Bell } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Search, Filter, Download, Calendar, CheckCircle2, XCircle, AlertCircle, Eye, MoreVertical, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { HISTORY_SUMMARY, RECOGNITION_RECORDS, RecognitionRecord } from '../lib/operationsData';
 
 export default function History() {
+  const pageSize = 10;
+  const [keyword, setKeyword] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const filteredRecords = useMemo(() => {
+    const text = keyword.trim().toLowerCase();
+    if (!text) return RECOGNITION_RECORDS;
+    return RECOGNITION_RECORDS.filter((item) =>
+      [item.name, item.sku, item.batch, item.time].some((v) => v.toLowerCase().includes(text))
+    );
+  }, [keyword]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const clampedPage = Math.min(currentPage, totalPages);
+  const startIndex = (clampedPage - 1) * pageSize;
+  const pageRecords = filteredRecords.slice(startIndex, startIndex + pageSize);
+  const startDisplay = filteredRecords.length === 0 ? 0 : startIndex + 1;
+  const endDisplay = Math.min(startIndex + pageSize, filteredRecords.length);
+
+  const pageNumbers = useMemo(() => {
+    const start = Math.max(1, clampedPage - 2);
+    const end = Math.min(totalPages, start + 4);
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  }, [clampedPage, totalPages]);
+
+  const gotoPage = (page: number) => {
+    setCurrentPage(Math.min(totalPages, Math.max(1, page)));
+  };
+
   return (
     <>
       <header className="flex justify-between items-center mb-8">
@@ -15,7 +45,16 @@ export default function History() {
         <div className="flex items-center gap-4">
           <div className="relative group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/70" size={20} />
-            <input className="w-64 pl-12 pr-6 py-3 bg-surface-container-low border-none rounded-sm focus:ring-0 focus:border-primary transition-all text-sm font-body text-on-surface placeholder:text-on-surface-variant/50" placeholder="搜索批次号、商品名称..." type="text"/>
+            <input
+              value={keyword}
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-64 pl-12 pr-6 py-3 bg-surface-container-low border-none rounded-sm focus:ring-0 focus:border-primary transition-all text-sm font-body text-on-surface placeholder:text-on-surface-variant/50"
+              placeholder="搜索批次号、商品名称..."
+              type="text"
+            />
             <div className="absolute bottom-0 left-0 h-0.5 w-0 bg-primary group-focus-within:w-full transition-all duration-300"></div>
           </div>
           <button 
@@ -39,13 +78,6 @@ export default function History() {
             </button>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-3 ml-2 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
-          </div>
         </div>
       </header>
 
@@ -54,28 +86,28 @@ export default function History() {
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">今日识别总数</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">1,284</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.todayTotal}</span>
             <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-1">+12%</span>
           </div>
         </div>
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">识别成功率</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">98.5%</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.successRate}%</span>
             <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-1">+0.2%</span>
           </div>
         </div>
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">人工修正次数</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">18</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.manualFixCount}</span>
             <span className="text-sm font-medium text-red-600 dark:text-red-400 mb-1">-5%</span>
           </div>
         </div>
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">平均识别耗时</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">0.8s</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.avgSeconds}s</span>
             <span className="text-sm font-medium text-on-surface-variant/70 mb-1">/ 件</span>
           </div>
         </div>
@@ -97,66 +129,46 @@ export default function History() {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/20">
-              <HistoryRow 
-                time="2023-10-24 14:32:01" 
-                image="https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=100" 
-                name="樱花粉牛奶棉" 
-                sku="SN-2024001" 
-                confidence="99.8%" 
-                status="success" 
-                operator="自动" 
-              />
-              <HistoryRow 
-                time="2023-10-24 14:30:45" 
-                image="https://images.unsplash.com/photo-1584441454242-708078696803?auto=format&fit=crop&q=80&w=100" 
-                name="马卡龙绿拼豆" 
-                sku="SN-2024042" 
-                confidence="98.5%" 
-                status="success" 
-                operator="自动" 
-              />
-              <HistoryRow 
-                time="2023-10-24 14:28:12" 
-                image="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" 
-                name="暖阳橙扭扭棒" 
-                sku="SN-2023189" 
-                confidence="85.2%" 
-                status="warning" 
-                operator="自动" 
-              />
-              <HistoryRow 
-                time="2023-10-24 14:25:33" 
-                image="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&q=80&w=100" 
-                name="未知物品" 
-                sku="-" 
-                confidence="45.0%" 
-                status="error" 
-                operator="人工介入" 
-              />
-              <HistoryRow 
-                time="2023-10-24 14:20:10" 
-                image="https://images.unsplash.com/photo-1605281317010-fe5ffe798166?auto=format&fit=crop&q=80&w=100" 
-                name="奶油黄粗毛线" 
-                sku="SN-2024005" 
-                confidence="99.1%" 
-                status="success" 
-                operator="自动" 
-              />
+              {pageRecords.map((record) => (
+                <HistoryRow key={record.id} record={record} />
+              ))}
+              {pageRecords.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="p-10 text-center text-on-surface-variant">
+                    未找到匹配记录
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <div className="p-4 border-t border-outline-variant/20 flex items-center justify-between text-sm text-on-surface-variant">
-          <span>显示 1 - 5 条，共 1,284 条记录</span>
-          <div className="flex gap-2">
+          <span>显示 {startDisplay} - {endDisplay} 条，共 {filteredRecords.length} 条记录（每页 10 条）</span>
+          <div className="flex items-center gap-2">
             <button 
-              onClick={() => toast.info('已经是第一页了')}
-              className="px-3 py-1 border border-outline-variant/20 rounded hover:bg-surface-container transition-colors disabled:opacity-50"
+              onClick={() => gotoPage(clampedPage - 1)}
+              disabled={clampedPage === 1}
+              className="px-3 py-1 border border-outline-variant/20 rounded hover:bg-surface-container transition-colors disabled:opacity-40"
             >
               上一页
             </button>
+            {pageNumbers.map((num) => (
+              <button
+                key={num}
+                onClick={() => gotoPage(num)}
+                className={`w-8 h-8 rounded border text-xs font-bold transition-colors ${
+                  num === clampedPage
+                    ? 'bg-primary text-on-primary border-primary'
+                    : 'border-outline-variant/30 text-on-surface-variant hover:bg-surface-container'
+                }`}
+              >
+                {num}
+              </button>
+            ))}
             <button 
-              onClick={() => toast.success('已切换至下一页')}
-              className="px-3 py-1 border border-outline-variant/20 rounded hover:bg-surface-container transition-colors"
+              onClick={() => gotoPage(clampedPage + 1)}
+              disabled={clampedPage === totalPages}
+              className="px-3 py-1 border border-outline-variant/20 rounded hover:bg-surface-container transition-colors disabled:opacity-40"
             >
               下一页
             </button>
@@ -167,29 +179,31 @@ export default function History() {
   );
 }
 
-function HistoryRow({ time, image, name, sku, confidence, status, operator }: any) {
+function HistoryRow({ record }: { record: RecognitionRecord }) {
+  const confidence = `${record.confidence.toFixed(1)}%`;
+
   return (
     <tr className="hover:bg-surface-container-lowest transition-colors group">
       <td className="p-4">
         <div className="flex items-center gap-2 text-sm font-medium text-on-surface-variant">
           <Calendar size={14} className="text-on-surface-variant/70" />
-          {time}
+          {record.time}
         </div>
       </td>
       <td className="p-4">
         <div className="w-12 h-12 rounded bg-surface-container-low overflow-hidden border border-outline-variant/20">
-          <img src={image} alt={name} className="w-full h-full object-cover" />
+          <img src={record.image} alt={record.name} className="w-full h-full object-cover" />
         </div>
       </td>
       <td className="p-4">
-        <p className="text-sm font-bold text-on-surface">{name}</p>
-        <p className="text-xs text-on-surface-variant/70 font-mono mt-0.5">{sku}</p>
+        <p className="text-sm font-bold text-on-surface">{record.name}</p>
+        <p className="text-xs text-on-surface-variant/70 font-mono mt-0.5">{record.sku} · {record.quantity}{record.unit}</p>
       </td>
       <td className="p-4">
         <div className="flex items-center gap-2">
           <div className="w-16 h-1.5 bg-surface-container-low rounded-full overflow-hidden">
             <div 
-              className={`h-full rounded-full ${parseFloat(confidence) > 90 ? 'bg-emerald-500' : parseFloat(confidence) > 70 ? 'bg-amber-400' : 'bg-red-500'}`} 
+              className={`h-full rounded-full ${record.confidence > 90 ? 'bg-emerald-500' : record.confidence > 70 ? 'bg-amber-400' : 'bg-red-500'}`} 
               style={{ width: confidence }}
             ></div>
           </div>
@@ -197,36 +211,36 @@ function HistoryRow({ time, image, name, sku, confidence, status, operator }: an
         </div>
       </td>
       <td className="p-4">
-        {status === 'success' && (
+        {record.status === 'success' && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
             <CheckCircle2 size={14} /> 识别成功
           </span>
         )}
-        {status === 'warning' && (
+        {record.status === 'warning' && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold">
             <AlertCircle size={14} /> 置信度低
           </span>
         )}
-        {status === 'error' && (
+        {record.status === 'error' && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 text-xs font-bold">
             <XCircle size={14} /> 识别失败
           </span>
         )}
       </td>
       <td className="p-4">
-        <span className="text-sm font-medium text-on-surface-variant">{operator}</span>
+        <span className="text-sm font-medium text-on-surface-variant">{record.operator}</span>
       </td>
       <td className="p-4 text-right">
         <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
           <button 
-            onClick={() => toast.info(`查看详情: ${name}`)}
+            onClick={() => toast.info(`查看详情: ${record.name}`)}
             className="p-1.5 text-on-surface-variant/70 hover:text-primary hover:bg-primary/10 rounded transition-colors" 
             title="查看详情"
           >
             <Eye size={18} />
           </button>
           <button 
-            onClick={() => toast.info(`更多操作: ${name}`)}
+            onClick={() => toast.info(`更多操作: ${record.name}`)}
             className="p-1.5 text-on-surface-variant/70 hover:text-on-surface hover:bg-surface-container rounded transition-colors" 
             title="更多操作"
           >

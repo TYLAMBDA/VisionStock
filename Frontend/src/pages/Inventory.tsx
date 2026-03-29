@@ -1,24 +1,75 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Search, Plus, ChevronLeft, ChevronRight, Bell, X, Upload, Image as ImageIcon, Palette, Tag, Box, DollarSign, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
+import MaterialDetailDrawer from '../components/MaterialDetailDrawer';
+import { MATERIAL_CATALOG, MaterialCatalogItem } from '../lib/materialCatalog';
 import { motion, AnimatePresence } from 'motion/react';
+
+const ROTATIONS = ['-rotate-6', 'rotate-3', '-rotate-2', 'rotate-6', 'rotate-2'];
+const SWATCHES = ['bg-[#fddde6]', 'bg-[#e8f5e9]', 'bg-[#fbe9e7]', 'bg-[#f3e5f5]', 'bg-[#fff9c4]', 'bg-[#e3f2fd]'];
+
+const CATEGORY_STYLE = {
+  毛线: { catColor: 'text-primary', catBg: 'bg-pink-100' },
+  拼豆: { catColor: 'text-amber-600', catBg: 'bg-amber-100' },
+  工具: { catColor: 'text-sky-600', catBg: 'bg-sky-100' },
+  花艺: { catColor: 'text-orange-600', catBg: 'bg-orange-100' },
+  配件: { catColor: 'text-zinc-600', catBg: 'bg-zinc-200' }
+};
 
 export default function Inventory() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [detailMaterial, setDetailMaterial] = useState<MaterialCatalogItem | null>(null);
+
+  const materialCards = useMemo(
+    () =>
+      MATERIAL_CATALOG.filter(
+        (item) => item.name.includes(keyword.trim()) || item.sku.toLowerCase().includes(keyword.trim().toLowerCase())
+      ).map((item, index) => {
+        const style = CATEGORY_STYLE[item.category];
+        return {
+          material: item,
+          title: item.name,
+          desc: item.description,
+          category: `${item.category} / ${item.category.toUpperCase()}`,
+          sku: item.sku,
+          status: item.stockStatus === '充足' ? `库存充足 ${item.stockValue}${item.stockUnit}` : `${item.stockStatus} ${item.stockValue}${item.stockUnit}`,
+          statusColor: item.stockStatus === '充足' ? 'text-emerald-600' : item.stockStatus === '低库存' ? 'text-on-surface' : 'text-red-600',
+          statusDot: item.stockStatus === '充足' ? 'bg-emerald-500' : item.stockStatus === '低库存' ? 'bg-amber-400' : 'bg-red-600',
+          price: `¥ ${item.purchasePrice.toFixed(2)}`,
+          image: item.image,
+          swatchBg: SWATCHES[index % SWATCHES.length],
+          badge: index < 4 ? '常用物料' : undefined,
+          badgeColor: 'bg-amber-400 text-amber-900',
+          catColor: style.catColor,
+          catBg: style.catBg,
+          rotate: ROTATIONS[index % ROTATIONS.length]
+        };
+      }),
+    [keyword]
+  );
 
   return (
     <>
       <header className="flex justify-between items-center mb-10">
         <div>
           <h2 className="text-3xl font-extrabold text-on-surface tracking-tight mb-1 font-headline">商品管理 / 材料库</h2>
-          <p className="text-on-surface-variant font-medium text-sm">手工材料库共 1,284 件物品</p>
+          <p className="text-on-surface-variant font-medium text-sm">
+            共 {MATERIAL_CATALOG.length} 项物料，当前显示 {materialCards.length} 项
+          </p>
         </div>
         <div className="flex items-center gap-4">
           <div className="relative group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" size={20} />
-            <input className="w-80 pl-12 pr-6 py-3 bg-surface-container-low border-none rounded-sm focus:ring-0 focus:border-primary transition-all text-sm font-body text-on-surface placeholder:text-on-surface-variant/50" placeholder="搜索材料 ID 或名称..." type="text"/>
+            <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              className="w-80 pl-12 pr-6 py-3 bg-surface-container-low border-none rounded-sm focus:ring-0 focus:border-primary transition-all text-sm font-body text-on-surface placeholder:text-on-surface-variant/50"
+              placeholder="搜索材料 ID 或名称..."
+              type="text"
+            />
             <div className="absolute bottom-0 left-0 h-0.5 w-0 bg-primary group-focus-within:w-full transition-all duration-300"></div>
           </div>
           <button 
@@ -36,13 +87,6 @@ export default function Inventory() {
             </button>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-3 ml-2 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
-          </div>
         </div>
       </header>
       {/* Main Grid */}
@@ -58,90 +102,33 @@ export default function Inventory() {
           <p className="mt-4 font-bold text-on-surface">添加新材料</p>
           <p className="text-xs text-on-surface-variant mt-1">将项目注册到库中</p>
         </div>
-        {/* Material Card 1 */}
-        <MaterialCard 
-          title="樱花粉牛奶棉" 
-          desc="优质5股牛奶棉，质地柔软" 
-          category="毛线 / WOOL" 
-          sku="SN-2024001" 
-          status="充足 85g" 
-          statusColor="text-emerald-600" 
-          statusDot="bg-emerald-500" 
-          price="¥ 12.50" 
-          image="https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=300" 
-          swatchBg="bg-[#fddde6]" 
-          badge="新品上架" 
-          badgeColor="bg-amber-400 text-amber-900" 
-          catColor="text-primary" 
-          catBg="bg-pink-100" 
-          rotate="-rotate-6" 
-        />
-        {/* Material Card 2 */}
-        <MaterialCard 
-          title="马卡龙绿拼豆" 
-          desc="环保型5mm拼豆，适用于创意手工" 
-          category="拼豆 / BEADS" 
-          sku="SN-2024042" 
-          status="低库存 1.2kg" 
-          statusColor="text-on-surface" 
-          statusDot="bg-amber-400" 
-          price="¥ 45.00" 
-          image="https://images.unsplash.com/photo-1584441454242-708078696803?auto=format&fit=crop&q=80&w=300" 
-          swatchBg="bg-[#e8f5e9]" 
-          catColor="text-amber-600" 
-          catBg="bg-amber-100" 
-          rotate="rotate-3" 
-        />
-        {/* Material Card 3 */}
-        <MaterialCard 
-          title="暖阳橙扭扭棒" 
-          desc="超蓬松30cm扭扭棒，100根装" 
-          category="扭扭棒 / STEMS" 
-          sku="SN-2023189" 
-          status="缺货 0件" 
-          statusColor="text-red-600" 
-          statusDot="bg-red-600" 
-          price="¥ 8.80" 
-          image="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=300" 
-          swatchBg="bg-[#fbe9e7]" 
-          catColor="text-orange-600" 
-          catBg="bg-orange-100" 
-          rotate="-rotate-2" 
-        />
-        {/* Material Card 4 */}
-        <MaterialCard 
-          title="薰衣草紫粘土" 
-          desc="无毒超轻粘土，24小时自然风干" 
-          category="超轻粘土 / CLAY" 
-          sku="SN-2024103" 
-          status="充足 12盒" 
-          statusColor="text-on-surface" 
-          statusDot="bg-emerald-500" 
-          price="¥ 5.00" 
-          image="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&q=80&w=300" 
-          swatchBg="bg-[#f3e5f5]" 
-          badge="新品上架" 
-          badgeColor="bg-amber-400 text-amber-900" 
-          catColor="text-primary" 
-          catBg="bg-pink-100" 
-          rotate="rotate-6" 
-        />
-        {/* Material Card 5 */}
-        <MaterialCard 
-          title="奶油黄粗毛线" 
-          desc="粗毛线，非常适合编织冬季毯子" 
-          category="毛线 / WOOL" 
-          sku="SN-2024005" 
-          status="低库存 2团" 
-          statusColor="text-on-surface" 
-          statusDot="bg-amber-400" 
-          price="¥ 38.00" 
-          image="https://images.unsplash.com/photo-1605281317010-fe5ffe798166?auto=format&fit=crop&q=80&w=300" 
-          swatchBg="bg-[#fff9c4]" 
-          catColor="text-primary" 
-          catBg="bg-pink-100" 
-          rotate="rotate-2" 
-        />
+        {materialCards.map((item) => (
+          <MaterialCard
+            key={item.title}
+            onOpenDetail={() => setDetailMaterial(item.material)}
+            title={item.title}
+            desc={item.desc}
+            category={item.category}
+            sku={item.sku}
+            status={item.status}
+            statusColor={item.statusColor}
+            statusDot={item.statusDot}
+            price={item.price}
+            image={item.image}
+            swatchBg={item.swatchBg}
+            badge={item.badge}
+            badgeColor={item.badgeColor}
+            catColor={item.catColor}
+            catBg={item.catBg}
+            rotate={item.rotate}
+          />
+        ))}
+        {materialCards.length === 0 && (
+          <div className="col-span-full rounded-lg bg-surface-lowest p-10 text-center shadow-sm border border-outline-variant/20">
+            <p className="text-xl font-bold text-on-surface">没有找到匹配的物料</p>
+            <p className="mt-2 text-sm text-on-surface-variant">尝试输入其它名称或 SKU 关键字。</p>
+          </div>
+        )}
       </div>
       {/* Pagination */}
       <footer className="mt-16 flex justify-center">
@@ -176,14 +163,19 @@ export default function Inventory() {
       </footer>
 
       <AddMaterialModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
+      <MaterialDetailDrawer
+        isOpen={Boolean(detailMaterial)}
+        material={detailMaterial}
+        onClose={() => setDetailMaterial(null)}
+      />
     </>
   );
 }
 
-function MaterialCard({ title, desc, category, sku, status, statusColor, statusDot, price, image, swatchBg, badge, badgeColor, catColor, catBg, rotate }: any) {
+function MaterialCard({ onOpenDetail, title, desc, category, sku, status, statusColor, statusDot, price, image, swatchBg, badge, badgeColor, catColor, catBg, rotate }: any) {
   return (
     <div 
-      onClick={() => toast.success(`已查看详情: ${title}`)}
+      onClick={onOpenDetail}
       className="bg-surface-lowest rounded-lg overflow-hidden shadow-lg shadow-black/5 flex flex-col h-[420px] transition-transform hover:-translate-y-1 group cursor-pointer border border-outline-variant/20"
     >
       <div className="relative h-56 bg-surface-container-low overflow-visible p-4 flex items-center justify-center">

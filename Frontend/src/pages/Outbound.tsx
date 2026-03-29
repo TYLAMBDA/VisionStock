@@ -3,6 +3,7 @@ import { Bell, X, Minus, Plus, AlertTriangle, PlusCircle, FileEdit, ChevronDown,
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { materialImage } from '../lib/materialImage';
 
 export default function Outbound() {
   return (
@@ -31,13 +32,6 @@ export default function Outbound() {
             </button>
             <ThemeToggle />
           </div>
-          <div className="flex items-center gap-3 ml-4 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
-          </div>
         </div>
       </header>
       <div className="p-8 grid grid-cols-12 gap-8 items-start">
@@ -48,36 +42,36 @@ export default function Outbound() {
           </div>
           {/* Item Card 1 */}
           <OutboundItem 
-            name="粉红马海毛线" 
+            name="牛奶棉" 
             batch="BATCH-20231024-A" 
             stock="1,240" 
             unit="克" 
             qty="250" 
             tag="羊毛" 
             tagColor="text-primary" 
-            image="https://images.unsplash.com/photo-1620799139507-2a76f79a2f4d?auto=format&fit=crop&q=80&w=100" 
+            image={materialImage("牛奶棉")}
           />
           {/* Item Card 2 */}
           <OutboundItem 
-            name="手工磨砂玻璃珠" 
+            name="拼豆豆子" 
             batch="BEAD-772-GLS" 
             stock="45" 
             unit="盒" 
             qty="5" 
             tag="琉璃" 
             tagColor="text-amber-600" 
-            image="https://images.unsplash.com/photo-1584441454242-708078696803?auto=format&fit=crop&q=80&w=100" 
+            image={materialImage("拼豆豆子")}
           />
           {/* Item Card 3 (Warning Case) */}
           <OutboundItem 
-            name="925银 0.5mm 软线" 
+            name="花艺杆" 
             warning="低于预警线" 
             stock="12" 
             unit="米" 
             qty="10" 
             tag="辅料" 
             tagColor="text-on-surface-variant" 
-            image="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=100" 
+            image={materialImage("花艺杆")}
             warningBorder 
           />
           {/* Add More Button */}
@@ -157,7 +151,7 @@ export default function Outbound() {
           </div>
           <div>
             <p className="text-xs font-bold leading-tight">库存安全预警</p>
-            <p className="text-[11px] opacity-80">出库后 “925银 软线” 将低于安全库存 (目前仅剩 2米)</p>
+            <p className="text-[11px] opacity-80">出库后 “花艺杆” 将低于安全库存 (目前仅剩 2米)</p>
           </div>
           <button 
             onClick={() => toast.info('预警已忽略')}

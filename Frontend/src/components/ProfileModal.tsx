@@ -103,7 +103,7 @@ export default function ProfileModal({ isOpen, onClose }: { isOpen: boolean; onC
                     </div>
 
                     {/* Scrollable Content */}
-                    <div className="flex-1 overflow-y-auto px-8 pb-8 space-y-8">
+                    <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-8 space-y-8">
                       {/* 2. Account Settings Area */}
                       <section>
                         <h3 className="text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-4 flex items-center gap-2">
@@ -247,7 +247,7 @@ export default function ProfileModal({ isOpen, onClose }: { isOpen: boolean; onC
                     </div>
 
                     {/* Scrollable Content */}
-                    <div className="flex-1 overflow-y-auto px-8 pb-8 space-y-6">
+                    <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-8 space-y-6">
                       {/* Change Password Form */}
                       <form className="space-y-5">
                         <div className="space-y-2">

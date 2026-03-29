@@ -3,6 +3,7 @@ import { Search, Bell, HelpCircle, History, RefreshCw, Package, TrendingUp, Aler
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { materialImage } from '../lib/materialImage';
 
 export default function Alerts() {
   return (
@@ -23,13 +24,6 @@ export default function Alerts() {
               <Bell size={20} />
             </button>
             <ThemeToggle />
-          </div>
-          <div className="flex items-center gap-3 ml-4 bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
-            <div className="text-right">
-              <p className="text-xs font-bold text-on-surface leading-none">管理员</p>
-              <p className="text-[10px] text-on-surface-variant mt-1">云端工坊</p>
-            </div>
-            <img alt="管理员头像" className="w-8 h-8 rounded-full border-2 border-primary/20 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100" />
           </div>
         </div>
       </header>
@@ -116,7 +110,7 @@ export default function Alerts() {
             </div>
             <div className="space-y-4">
               <AlertListItem 
-                title="云朵粉 - 马海毛线 (Cloud Pink)" 
+                title="牛奶棉" 
                 sku="WP-2024-089" 
                 time="10分钟前" 
                 stock="0.0 kg" 
@@ -126,10 +120,10 @@ export default function Alerts() {
                 iconColor="bg-error" 
                 actionPrimary="立即补货" 
                 actionSecondary="查看历史记录" 
-                image="https://images.unsplash.com/photo-1584031402281-224cb4e51485?auto=format&fit=crop&q=80&w=100" 
+                image={materialImage("牛奶棉")} 
               />
               <AlertListItem 
-                title="天空蓝 - 扭扭棒 (Sky Blue Stems)" 
+                title="扭扭棒" 
                 sku="CS-BLUE-05" 
                 time="1小时前" 
                 stock="15 根" 
@@ -139,11 +133,11 @@ export default function Alerts() {
                 iconColor="bg-secondary" 
                 actionPrimary="忽略提醒" 
                 actionSecondary="一键补货" 
-                image="https://images.unsplash.com/photo-1584441454242-708078696803?auto=format&fit=crop&q=80&w=100" 
+                image={materialImage("扭扭棒")} 
                 secondaryPrimary 
               />
               <AlertListItem 
-                title="未知商品 - 识别失败" 
+                title="拼豆豆子 - 识别失败" 
                 sku="设备 ID: CAM-04-A" 
                 time="14:23:45" 
                 badge="识别异常" 
@@ -165,8 +159,8 @@ export default function Alerts() {
               </div>
               <div className="space-y-4">
                 <div className="p-4 bg-primary-container/20 rounded-lg border-l-4 border-primary">
-                  <p className="text-sm font-bold text-on-surface mb-2">趋势分析：由于“春季樱花系列”项目热销</p>
-                  <p className="text-xs text-on-surface-variant mb-4">建议补货：<span className="text-primary font-bold">云朵粉马海毛线 x 5kg</span>，预计可支撑 30 天消耗。</p>
+                  <p className="text-sm font-bold text-on-surface mb-2">趋势分析：由于“春季手作系列”项目热销</p>
+                  <p className="text-xs text-on-surface-variant mb-4">建议补货：<span className="text-primary font-bold">牛奶棉 x 5kg</span>，预计可支撑 30 天消耗。</p>
                   <button 
                     onClick={() => toast.success('已采纳建议，生成采购单')}
                     className="w-full bg-primary text-white py-2 rounded-full text-xs font-bold flex items-center justify-center hover:bg-primary/90 transition-colors"
@@ -177,7 +171,7 @@ export default function Alerts() {
                 </div>
                 <div className="p-4 bg-secondary-container/20 rounded-lg border-l-4 border-secondary">
                   <p className="text-sm font-bold text-on-surface mb-2">季节性变动：即将进入编织旺季</p>
-                  <p className="text-xs text-on-surface-variant mb-2">核心耗材：建议增加“环保塑钢棒”库存，当前消耗率提升 45%。</p>
+                  <p className="text-xs text-on-surface-variant mb-2">核心耗材：建议增加“花艺杆”库存，当前消耗率提升 45%。</p>
                   <a 
                     onClick={(e) => { e.preventDefault(); toast.info('正在加载分析详情...'); }}
                     className="text-xs text-secondary font-bold hover:underline cursor-pointer" 
