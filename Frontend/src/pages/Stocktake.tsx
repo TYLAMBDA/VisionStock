@@ -193,18 +193,18 @@ export default function Stocktake() {
                   </tr>
                 </thead>
                 <tbody className="text-sm">
-                  {comparisonRows.slice(0, 10).map((row, index) => (
-                    <TableRow
-                      key={row.id}
-                      name={row.name}
-                      batch={row.batch}
-                      sysCount={row.sysCount}
-                      actualCount={row.actualCount}
-                      status={row.status}
-                      statusText={row.statusText}
-                      borderBottom={index !== Math.min(comparisonRows.length, 10) - 1}
-                    />
-                  ))}
+                  {comparisonRows.slice(0, 10).map((row, index) =>
+                    TableRow({
+                      rowKey: row.id,
+                      name: row.name,
+                      batch: row.batch,
+                      sysCount: row.sysCount,
+                      actualCount: row.actualCount,
+                      status: row.status,
+                      statusText: row.statusText,
+                      borderBottom: index !== Math.min(comparisonRows.length, 10) - 1
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -269,7 +269,7 @@ function BoundingBox({ top, left, width, height, label, color }: { top: string; 
   );
 }
 
-function TableRow({ name, batch, sysCount, actualCount, status, statusText, borderBottom = true }: { name: string; batch: string; sysCount: string; actualCount: string; status: 'loss' | 'surplus' | 'normal'; statusText: string; borderBottom?: boolean }) {
+function TableRow({ rowKey, name, batch, sysCount, actualCount, status, statusText, borderBottom = true }: { rowKey?: string; name: string; batch: string; sysCount: string; actualCount: string; status: 'loss' | 'surplus' | 'normal'; statusText: string; borderBottom?: boolean }) {
   const getStatusStyle = () => {
     switch(status) {
       case 'loss': return 'bg-tertiary text-white';
@@ -279,7 +279,7 @@ function TableRow({ name, batch, sysCount, actualCount, status, statusText, bord
   };
 
   return (
-    <tr className={`group transition-colors hover:bg-surface-container-lowest ${borderBottom ? 'border-b border-outline-variant' : ''}`}>
+    <tr key={rowKey} className={`group transition-colors hover:bg-surface-container-lowest ${borderBottom ? 'border-b border-outline-variant' : ''}`}>
       <td className="py-4 font-bold text-on-surface">{name}</td>
       <td className="py-4 text-on-surface-variant">{batch}</td>
       <td className="py-4 text-on-surface">{sysCount}</td>

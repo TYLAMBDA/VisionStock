@@ -1,19 +1,17 @@
 import React, { useState } from 'react';
 import {
-  Search,
-  Bell,
-  Play,
-  Pause,
-  Camera,
-  SwitchCamera,
-  Plus,
-  X,
-  CheckCircle2,
-  RefreshCw,
   AlertCircle,
-  Flower2,
-  Box,
-  Puzzle
+  Bell,
+  Camera,
+  CheckCircle2,
+  Pause,
+  Play,
+  Plus,
+  Puzzle,
+  RefreshCw,
+  Search,
+  SwitchCamera,
+  X
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
@@ -21,12 +19,80 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { materialImage } from '../lib/materialImage';
 import { motion, AnimatePresence } from 'motion/react';
 
+interface DetectionBox {
+  name: string;
+  confidence: string;
+  top: string;
+  width: string;
+  height: string;
+  color: string;
+  labelTextClass: string;
+  left?: string;
+  right?: string;
+  align?: 'left' | 'right';
+}
+
+interface RecognitionItem {
+  name: string;
+  sku: string;
+  quantity: string;
+  confidence: string;
+  color: string;
+}
+
 export default function Recognition() {
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
 
-  const handleCorrection = (item: any) => {
-    setSelectedItem(item);
+  const detectionBoxes: DetectionBox[] = [
+    {
+      name: '拼豆豆子',
+      confidence: '98.6%',
+      top: '12%',
+      left: '16%',
+      width: '26%',
+      height: '30%',
+      color: '#f06292',
+      labelTextClass: 'text-white',
+      align: 'left'
+    },
+    {
+      name: '拼豆豆子',
+      confidence: '97.9%',
+      top: '22%',
+      right: '14%',
+      width: '24%',
+      height: '28%',
+      color: '#ab2c5d',
+      labelTextClass: 'text-white',
+      align: 'right'
+    },
+    {
+      name: '拼豆豆子',
+      confidence: '96.8%',
+      top: '50%',
+      left: '26%',
+      width: '30%',
+      height: '32%',
+      color: '#ef6b44',
+      labelTextClass: 'text-white',
+      align: 'left'
+    }
+  ];
+
+  const recognitionPool: RecognitionItem[] = [
+    { name: '拼豆豆子', sku: 'BEAD-004', quantity: '684', confidence: '98.6%', color: 'text-tertiary' }
+  ];
+
+  const timelineItems = [
+    { time: '14:05:18', name: '拼豆豆子', quantity: '124', color: 'bg-tertiary', textColor: 'text-tertiary', icon: <Puzzle size={16} /> },
+    { time: '14:05:24', name: '拼豆豆子', quantity: '176', color: 'bg-tertiary', textColor: 'text-tertiary', icon: <Puzzle size={16} /> },
+    { time: '14:05:31', name: '拼豆豆子', quantity: '202', color: 'bg-tertiary', textColor: 'text-tertiary', icon: <Puzzle size={16} /> },
+    { time: '14:05:37', name: '拼豆豆子', quantity: '182', color: 'bg-tertiary', textColor: 'text-tertiary', icon: <Puzzle size={16} /> }
+  ];
+
+  const handleCorrection = (item: RecognitionItem) => {
+    setSelectedItem({ ...item, image: materialImage(item.name) });
     setIsCorrectionModalOpen(true);
   };
 
@@ -35,23 +101,21 @@ export default function Recognition() {
       <header className="sticky top-0 z-40 flex w-full items-center justify-between border-b border-outline-variant/20 bg-surface-color/80 px-8 py-4 backdrop-blur-md">
         <div className="flex items-center gap-4">
           <h2 className="font-headline text-xl font-bold tracking-tight text-primary">实时识别工作台</h2>
-          <span className="rounded-full bg-secondary-container px-3 py-1 text-xs font-bold text-on-secondary-container">
-            进行中 - 2023 Q4 年度盘点
-          </span>
+          <span className="rounded-full bg-secondary-container px-3 py-1 text-xs font-bold text-on-secondary-container">运行中 - 拼豆工序识别</span>
         </div>
         <div className="flex items-center gap-4">
           <div className="relative group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" size={16} />
             <input
               type="text"
-              placeholder="搜索物料或批次..."
+              placeholder="搜索拼豆物料或批次"
               className="w-64 rounded-full bg-surface-container-low py-2 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant/50 transition-all focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <div className="flex items-center gap-2">
-            <button 
+            <button
               onClick={openNotifications}
-              className="p-2 text-on-surface-variant hover:bg-surface-container-low rounded-full transition-colors cursor-pointer"
+              className="cursor-pointer rounded-full p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low"
             >
               <Bell size={20} />
             </button>
@@ -60,76 +124,74 @@ export default function Recognition() {
         </div>
       </header>
 
-      <div className="flex-1 overflow-auto p-6 flex flex-col space-y-6">
-        <div className="flex flex-col lg:flex-row gap-6 h-full">
-          {/* Live Camera Area */}
-          <div className="flex-1 flex flex-col space-y-4">
-            <div className="relative bg-zinc-900 rounded-2xl overflow-hidden flex-1 shadow-lg min-h-[400px]">
-              <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center bg-gradient-to-b from-black/60 to-transparent z-10">
-                <div className="flex items-center text-white space-x-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
-                  <span className="text-sm font-bold tracking-widest uppercase">Live Recognition Active</span>
-                </div>
-              </div>
-              
-              <div className="absolute inset-0 w-full h-full bg-[#3b4142]">
-                <img 
-                  alt="Craft materials" 
-                  className="w-full h-full object-cover opacity-60" 
-                  src={materialImage("拼豆豆子")}
-                />
-                <div className="absolute inset-0 pointer-events-none p-8">
-                  <div className="absolute top-[10%] left-[30%] w-[25%] h-[25%] border-2 border-[#feb300] rounded-sm">
-                    <div className="absolute -top-6 left-0 bg-[#feb300] text-black text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      牛奶棉 (88.2%)
-                    </div>
-                  </div>
-                  <div className="absolute top-[35%] left-[22%] w-[10%] h-[15%] border-2 border-[#feb300] rounded-sm">
-                    <div className="absolute -top-6 left-0 bg-[#feb300] text-black text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      冰条线 (90.4%)
-                    </div>
-                  </div>
-                  <div className="absolute top-[20%] right-[10%] w-[35%] h-[25%] border-2 border-[#f06292] rounded-sm">
-                    <div className="absolute -top-6 right-0 bg-[#f06292] text-white text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      拼豆豆子 (98%)
-                    </div>
-                  </div>
-                  <div className="absolute bottom-[20%] left-[40%] w-[25%] h-[30%] border-2 border-[#feb300] rounded-sm">
-                    <div className="absolute -top-6 left-0 bg-[#feb300] text-black text-xs font-bold px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                      翘头剪刀 (87.6%)
-                    </div>
-                  </div>
+      <div className="flex flex-1 flex-col space-y-6 overflow-auto p-6">
+        <div className="flex h-full flex-col gap-6 lg:flex-row">
+          <div className="flex flex-1 flex-col space-y-4">
+            <div className="relative min-h-[400px] flex-1 overflow-hidden rounded-2xl bg-zinc-900 shadow-lg">
+              <div className="absolute left-0 right-0 top-0 z-10 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent p-4">
+                <div className="flex items-center space-x-2 text-white">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-500" />
+                  <span className="text-sm font-bold uppercase tracking-widest">Live Recognition Active</span>
                 </div>
               </div>
 
-              <div className="absolute bottom-4 left-4 right-4 bg-surface-lowest/90 backdrop-blur-sm p-3 rounded-xl flex items-center justify-between shadow-lg border border-outline-variant/20">
+              <div className="absolute inset-0 h-full w-full bg-[#3b4142]">
+                <img alt="Craft materials" className="h-full w-full object-cover opacity-60" src={materialImage('拼豆豆子')} />
+                <div className="pointer-events-none absolute inset-0 p-8">
+                  {detectionBoxes.map((box) => (
+                    <div
+                      key={box.name}
+                      className="absolute rounded-sm border-2"
+                      style={{
+                        top: box.top,
+                        left: box.left,
+                        right: box.right,
+                        width: box.width,
+                        height: box.height,
+                        borderColor: box.color
+                      }}
+                    >
+                      <div
+                        className={`absolute -top-6 rounded-sm px-1.5 py-0.5 text-xs font-bold whitespace-nowrap ${box.labelTextClass} ${
+                          box.align === 'right' ? 'right-0' : 'left-0'
+                        }`}
+                        style={{ backgroundColor: box.color }}
+                      >
+                        {`${box.name} (${box.confidence})`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl border border-outline-variant/20 bg-surface-lowest/90 p-3 shadow-lg backdrop-blur-sm">
                 <div className="flex space-x-3">
-                  <button 
+                  <button
                     onClick={() => toast.success('已开始实时识别')}
-                    className="flex items-center px-6 py-2 bg-primary text-on-primary rounded-lg hover:bg-primary/90 transition-colors shadow-md shadow-primary/30"
+                    className="flex items-center rounded-lg bg-primary px-6 py-2 text-on-primary shadow-md shadow-primary/30 transition-colors hover:bg-primary/90"
                   >
                     <Play size={16} className="mr-2" fill="currentColor" />
                     <span className="font-bold">开始</span>
                   </button>
-                  <button 
+                  <button
                     onClick={() => toast.success('已暂停实时识别')}
-                    className="flex items-center px-6 py-2 bg-surface-lowest text-on-surface border border-outline-variant/50 rounded-lg hover:bg-surface-container-low transition-colors"
+                    className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-6 py-2 text-on-surface transition-colors hover:bg-surface-container-low"
                   >
                     <Pause size={16} className="mr-2" fill="currentColor" />
                     <span className="font-bold">暂停</span>
                   </button>
                 </div>
                 <div className="flex space-x-3">
-                  <button 
+                  <button
                     onClick={() => toast.success('截图已保存')}
-                    className="flex items-center px-4 py-2 bg-surface-lowest text-on-surface border border-outline-variant/50 rounded-lg hover:bg-surface-container-low transition-colors"
+                    className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-4 py-2 text-on-surface transition-colors hover:bg-surface-container-low"
                   >
                     <Camera size={16} className="mr-2" />
                     <span className="font-bold">截图</span>
                   </button>
-                  <button 
+                  <button
                     onClick={() => toast.success('已切换摄像头')}
-                    className="flex items-center px-4 py-2 bg-surface-lowest text-on-surface border border-outline-variant/50 rounded-lg hover:bg-surface-container-low transition-colors"
+                    className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-4 py-2 text-on-surface transition-colors hover:bg-surface-container-low"
                   >
                     <SwitchCamera size={16} className="mr-2" />
                     <span className="font-bold">切换摄像头</span>
@@ -139,69 +201,50 @@ export default function Recognition() {
             </div>
           </div>
 
-          {/* Recognition Results Pool */}
-          <div className="w-full lg:w-96 flex flex-col bg-surface-lowest rounded-2xl shadow-sm border border-outline-variant/20 overflow-hidden">
-            <div className="p-4 border-b border-outline-variant/20 bg-surface-container-low/50">
-              <h3 className="font-headline font-bold text-lg text-on-surface">识别结果池</h3>
+          <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-outline-variant/20 bg-surface-lowest shadow-sm lg:w-96">
+            <div className="border-b border-outline-variant/20 bg-surface-container-low/50 p-4">
+              <h3 className="font-headline text-lg font-bold text-on-surface">识别结果池</h3>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              <ResultCard 
-                name="牛奶棉" 
-                sku="COT-001" 
-                quantity="24" 
-                confidence="98.5%" 
-                image={materialImage("牛奶棉")} 
-                color="text-primary"
-                onCorrect={() => handleCorrection({ name: "牛奶棉", sku: "COT-001", quantity: "24", confidence: "98.5%", image: materialImage("牛奶棉") })}
-              />
-              <ResultCard 
-                name="冰条线" 
-                sku="YRN-002" 
-                quantity="12" 
-                confidence="92.1%" 
-                image={materialImage("冰条线")} 
-                color="text-primary"
-                onCorrect={() => handleCorrection({ name: "冰条线", sku: "YRN-002", quantity: "12", confidence: "92.1%", image: materialImage("冰条线") })}
-              />
-              <ResultCard 
-                name="扭扭棒" 
-                sku="TWST-003" 
-                quantity="150" 
-                confidence="88.5%" 
-                image={materialImage("扭扭棒")}
-                color="text-secondary"
-                onCorrect={() => handleCorrection({ name: "扭扭棒", sku: "TWST-003", quantity: "150", confidence: "88.5%", image: materialImage("扭扭棒") })}
-              />
-              <ResultCard 
-                name="拼豆豆子" 
-                sku="BEAD-004" 
-                quantity="42" 
-                confidence="76.2%" 
-                image={materialImage("拼豆豆子")}
-                color="text-tertiary"
-                onCorrect={() => handleCorrection({ name: "拼豆豆子", sku: "BEAD-004", quantity: "42", confidence: "76.2%", image: materialImage("拼豆豆子") })}
-              />
+            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+              {recognitionPool.map((item) => (
+                <ResultCard
+                  key={item.sku}
+                  name={item.name}
+                  sku={item.sku}
+                  quantity={item.quantity}
+                  confidence={item.confidence}
+                  image={materialImage(item.name)}
+                  color={item.color}
+                  onCorrect={() => handleCorrection(item)}
+                />
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Timeline */}
-        <div className="bg-surface-lowest rounded-2xl shadow-sm border border-outline-variant/20 p-6">
-          <h3 className="font-headline font-bold text-lg text-on-surface mb-6">识别时间线</h3>
+        <div className="rounded-2xl border border-outline-variant/20 bg-surface-lowest p-6 shadow-sm">
+          <h3 className="mb-6 font-headline text-lg font-bold text-on-surface">识别时间线</h3>
           <div className="relative">
-            <div className="absolute top-5 left-8 right-8 h-1 bg-surface-container rounded-full">
-              <div className="absolute top-0 left-0 h-full bg-primary rounded-full" style={{ width: '60%' }}></div>
+            <div className="absolute left-8 right-8 top-5 h-1 rounded-full bg-surface-container">
+              <div className="absolute left-0 top-0 h-full w-[60%] rounded-full bg-primary" />
             </div>
-            <div className="relative flex justify-between items-start">
-              <TimelineItem time="14:05:23" name="牛奶棉" quantity="24" color="bg-primary" textColor="text-primary" icon={<Flower2 size={16} />} border="border-surface-lowest" />
-              <TimelineItem time="14:05:30" name="扭扭棒" quantity="150" color="bg-secondary" textColor="text-secondary" icon={<Box size={16} />} border="border-surface-lowest" />
-              <TimelineItem time="14:05:33" name="冰条线" quantity="12" color="bg-primary" textColor="text-primary" icon={<Flower2 size={16} />} border="border-surface-lowest" />
-              <TimelineItem time="14:05:40" name="拼豆豆子" quantity="42" color="bg-tertiary" textColor="text-tertiary" icon={<Puzzle size={16} />} border="border-surface-container" />
-              <TimelineItem time="14:05:45" name="热熔枪" quantity="8" color="bg-secondary" textColor="text-secondary" icon={<Box size={16} />} border="border-surface-container" />
-              <div className="flex flex-col items-center w-32 relative z-10">
-                <button 
+            <div className="relative flex items-start justify-between">
+              {timelineItems.map((item, index) => (
+                <TimelineItem
+                  key={`${item.name}-${item.time}`}
+                  time={item.time}
+                  name={item.name}
+                  quantity={item.quantity}
+                  color={item.color}
+                  textColor={item.textColor}
+                  icon={item.icon}
+                  border={index < 2 ? 'border-surface-lowest' : 'border-surface-container'}
+                />
+              ))}
+              <div className="relative z-10 flex w-32 flex-col items-center">
+                <button
                   onClick={() => toast.success('已打开手动添加面板')}
-                  className="w-10 h-10 rounded-full bg-secondary text-on-secondary-container flex items-center justify-center shadow-md hover:bg-secondary/90 transition-colors border-4 border-surface-container"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border-4 border-surface-container bg-secondary text-on-secondary-container shadow-md transition-colors hover:bg-secondary/90"
                 >
                   <Plus size={20} />
                 </button>
@@ -211,41 +254,33 @@ export default function Recognition() {
         </div>
       </div>
 
-      <ManualCorrectionModal 
-        isOpen={isCorrectionModalOpen} 
-        onClose={() => setIsCorrectionModalOpen(false)} 
-        item={selectedItem}
-      />
+      <ManualCorrectionModal isOpen={isCorrectionModalOpen} onClose={() => setIsCorrectionModalOpen(false)} item={selectedItem} />
     </>
   );
 }
 
 function ResultCard({ name, sku, quantity, confidence, image, color, icon, iconBg, onCorrect }: any) {
   return (
-    <div className="bg-surface-container-lowest rounded-xl p-3 flex items-center shadow-sm border border-outline-variant/20">
-      <div className={`relative w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 ${iconBg || 'bg-surface-container'} flex items-center justify-center`}>
-        {image ? (
-          <img alt={name} className="w-full h-full object-cover" src={image} />
-        ) : (
-          <div className="text-on-secondary-container opacity-80">{icon}</div>
-        )}
-        <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] text-center py-0.5 font-bold">{confidence}</div>
+    <div className="flex items-center rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-3 shadow-sm">
+      <div className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg ${iconBg || 'bg-surface-container'} flex items-center justify-center`}>
+        {image ? <img alt={name} className="h-full w-full object-cover" src={image} /> : <div className="text-on-secondary-container opacity-80">{icon}</div>}
+        <div className="absolute bottom-0 left-0 right-0 bg-black/60 py-0.5 text-center text-[10px] font-bold text-white">{confidence}</div>
       </div>
       <div className="ml-3 flex-1">
-        <h4 className="font-bold text-sm text-on-surface line-clamp-1">{name}</h4>
-        <p className="text-xs text-on-surface-variant mt-0.5">SKU: {sku}</p>
-        <p className={`text-sm font-extrabold ${color} mt-1`}>x {quantity}</p>
+        <h4 className="line-clamp-1 text-sm font-bold text-on-surface">{name}</h4>
+        <p className="mt-0.5 text-xs text-on-surface-variant">SKU: {sku}</p>
+        <p className={`mt-1 text-sm font-extrabold ${color}`}>x {quantity}</p>
       </div>
       <div className="ml-2 flex flex-col space-y-2">
-        <button 
+        <button
           onClick={() => toast.success(`已将 ${quantity} 件 ${name} 入库`)}
-          className="px-3 py-1.5 bg-primary text-on-primary text-xs font-bold rounded-md hover:bg-primary/90 transition-colors"
+          className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-on-primary transition-colors hover:bg-primary/90"
         >
           一键入库
         </button>
-        <button 
+        <button
           onClick={onCorrect}
-          className="px-3 py-1.5 bg-surface-lowest text-on-surface border border-outline-variant/50 text-xs font-bold rounded-md hover:bg-surface-container-low transition-colors"
+          className="rounded-md border border-outline-variant/50 bg-surface-lowest px-3 py-1.5 text-xs font-bold text-on-surface transition-colors hover:bg-surface-container-low"
         >
           手动修正
         </button>
@@ -254,15 +289,15 @@ function ResultCard({ name, sku, quantity, confidence, image, color, icon, iconB
   );
 }
 
-function TimelineItem({ time, name, quantity, color, textColor, icon, border = "border-surface-lowest" }: any) {
+function TimelineItem({ time, name, quantity, color, textColor, icon, border = 'border-surface-lowest' }: any) {
   return (
-    <div className="flex flex-col items-center w-32 relative z-10">
-      <div className={`w-10 h-10 rounded-full ${color} text-white flex items-center justify-center shadow-md mb-3 border-4 ${border}`}>
-        {icon}
-      </div>
+    <div className="relative z-10 flex w-32 flex-col items-center">
+      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-full border-4 ${border} ${color} text-white shadow-md`}>{icon}</div>
       <div className="text-center">
         <div className="text-xs text-on-surface-variant">{time} 识别到</div>
-        <div className="text-sm font-bold text-on-surface mt-1">{name} <span className={textColor}>x {quantity}</span></div>
+        <div className="mt-1 text-sm font-bold text-on-surface">
+          {name} <span className={textColor}>x {quantity}</span>
+        </div>
       </div>
     </div>
   );
@@ -282,47 +317,41 @@ function ManualCorrectionModal({ isOpen, onClose, item }: { isOpen: boolean; onC
             onClick={onClose}
             className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm"
           />
-          <div className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center p-4 sm:p-6">
+          <div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
             <motion.div
               initial={{ scale: 0.95, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="w-full max-w-md bg-surface dark:bg-surface-container-low rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden pointer-events-auto border border-outline-variant/30 relative"
+              className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-outline-variant/30 bg-surface shadow-2xl dark:bg-surface-container-low pointer-events-auto"
             >
-              {/* Subtle glow effect behind modal */}
-              <div className="absolute -inset-1 bg-gradient-to-r from-secondary/20 via-tertiary/20 to-primary/20 blur-xl opacity-50 z-[-1]"></div>
+              <div className="absolute -inset-1 z-[-1] bg-gradient-to-r from-secondary/20 via-tertiary/20 to-primary/20 opacity-50 blur-xl" />
 
-              {/* Header */}
-              <div className="relative px-6 py-6 border-b border-outline-variant/20 flex items-center justify-between bg-gradient-to-r from-zinc-50 to-white dark:from-zinc-800/50 dark:to-zinc-900">
+              <div className="relative flex items-center justify-between border-b border-outline-variant/20 bg-gradient-to-r from-zinc-50 to-white px-6 py-6 dark:from-zinc-800/50 dark:to-zinc-900">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-secondary to-secondary-container flex items-center justify-center text-on-secondary shadow-lg shadow-secondary/20">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-secondary to-secondary-container text-on-secondary shadow-lg shadow-secondary/20">
                     <RefreshCw size={24} />
                   </div>
                   <div>
-                    <h2 className="text-xl font-extrabold text-on-surface font-headline tracking-tight">手动修正识别结果</h2>
-                    <p className="text-xs text-on-surface-variant mt-1">AI 识别置信度: <span className="text-tertiary font-bold">{item.confidence}</span></p>
+                    <h2 className="font-headline text-xl font-extrabold tracking-tight text-on-surface">手动修正识别结果</h2>
+                    <p className="mt-1 text-xs text-on-surface-variant">
+                      AI 识别置信度: <span className="font-bold text-tertiary">{item.confidence}</span>
+                    </p>
                   </div>
                 </div>
-                <button 
+                <button
                   onClick={onClose}
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all active:scale-95"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition-all hover:bg-surface-container hover:text-on-surface active:scale-95"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              {/* Body */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                {/* Original Image/Icon */}
+              <div className="flex-1 space-y-6 overflow-y-auto p-6">
                 <div className="flex justify-center">
-                  <div className={`relative w-32 h-32 rounded-xl overflow-hidden shadow-md border-2 border-outline-variant/30 ${item.iconBg || 'bg-surface-container'} flex items-center justify-center`}>
-                    {item.image ? (
-                      <img alt={item.name} className="w-full h-full object-cover" src={item.image} />
-                    ) : (
-                      <div className="text-on-secondary-container opacity-80">{item.icon}</div>
-                    )}
-                    <div className="absolute top-2 right-2 bg-black/60 text-white text-[10px] px-2 py-1 rounded-full font-bold flex items-center gap-1">
+                  <div className={`relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border-2 border-outline-variant/30 shadow-md ${item.iconBg || 'bg-surface-container'}`}>
+                    {item.image ? <img alt={item.name} className="h-full w-full object-cover" src={item.image} /> : <div className="text-on-secondary-container opacity-80">{item.icon}</div>}
+                    <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
                       <AlertCircle size={12} />
                       需确认
                     </div>
@@ -331,61 +360,51 @@ function ManualCorrectionModal({ isOpen, onClose, item }: { isOpen: boolean; onC
 
                 <form className="space-y-4">
                   <div className="space-y-2">
-                    <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
-                      物料名称
-                    </label>
-                    <input 
-                      type="text" 
+                    <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">物料名称</label>
+                    <input
+                      type="text"
                       defaultValue={item.name}
-                      className="w-full bg-surface-container-low border-none rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 transition-all text-sm text-on-surface font-bold"
+                      className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 text-sm font-bold text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
-                        SKU 编码
-                      </label>
-                      <input 
-                        type="text" 
+                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">SKU 编码</label>
+                      <input
+                        type="text"
                         defaultValue={item.sku}
-                        className="w-full bg-surface-container-low border-none rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 transition-all text-sm font-mono text-on-surface"
+                        className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 font-mono text-sm text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
-                        识别数量
-                      </label>
-                      <input 
-                        type="number" 
+                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">识别数量</label>
+                      <input
+                        type="number"
                         defaultValue={item.quantity}
-                        className="w-full bg-surface-container-low border-none rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 transition-all text-sm text-on-surface font-bold"
+                        className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 text-sm font-bold text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                   </div>
 
-                  <div className="bg-tertiary-container/20 rounded-lg p-4 border border-tertiary-container/30">
-                    <p className="text-xs text-on-surface-variant leading-relaxed">
-                      <span className="font-bold text-tertiary">提示：</span> 修正后的数据将用于优化 AI 识别模型。请确保输入的信息准确无误。
+                  <div className="rounded-lg border border-tertiary-container/30 bg-tertiary-container/20 p-4">
+                    <p className="text-xs leading-relaxed text-on-surface-variant">
+                      <span className="font-bold text-tertiary">提示：</span>修正后的数据将用于优化 AI 识别模型，请确保输入信息准确。
                     </p>
                   </div>
                 </form>
               </div>
 
-              {/* Footer */}
-              <div className="px-6 py-5 border-t border-outline-variant/20 bg-surface-container-lowest dark:bg-surface-container flex justify-end gap-3">
-                <button 
-                  onClick={onClose}
-                  className="px-5 py-2.5 rounded-full font-bold text-sm text-on-surface-variant hover:bg-surface-container transition-colors"
-                >
+              <div className="flex justify-end gap-3 border-t border-outline-variant/20 bg-surface-container-lowest px-6 py-5 dark:bg-surface-container">
+                <button onClick={onClose} className="rounded-full px-5 py-2.5 text-sm font-bold text-on-surface-variant transition-colors hover:bg-surface-container">
                   取消
                 </button>
-                <button 
+                <button
                   onClick={() => {
-                    toast.success('修正已提交，感谢您的反馈！');
+                    toast.success('修正已提交，感谢你的反馈');
                     onClose();
                   }}
-                  className="px-6 py-2.5 bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-full font-bold text-sm shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2"
+                  className="flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-primary-container px-6 py-2.5 text-sm font-bold text-on-primary shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] hover:shadow-primary/40 active:scale-95"
                 >
                   <CheckCircle2 size={16} />
                   确认修正

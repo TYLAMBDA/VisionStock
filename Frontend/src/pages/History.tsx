@@ -129,9 +129,7 @@ export default function History() {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/20">
-              {pageRecords.map((record) => (
-                <HistoryRow key={record.id} record={record} />
-              ))}
+              {pageRecords.map((record) => HistoryRow({ record, rowKey: record.id }))}
               {pageRecords.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-on-surface-variant">
@@ -179,11 +177,11 @@ export default function History() {
   );
 }
 
-function HistoryRow({ record }: { record: RecognitionRecord }) {
+function HistoryRow({ record, rowKey }: { record: RecognitionRecord; rowKey?: string }) {
   const confidence = `${record.confidence.toFixed(1)}%`;
 
   return (
-    <tr className="hover:bg-surface-container-lowest transition-colors group">
+    <tr key={rowKey} className="hover:bg-surface-container-lowest transition-colors group">
       <td className="p-4">
         <div className="flex items-center gap-2 text-sm font-medium text-on-surface-variant">
           <Calendar size={14} className="text-on-surface-variant/70" />
