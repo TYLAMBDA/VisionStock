@@ -11,6 +11,8 @@ import {
 } from '../lib/operationsData';
 
 export default function Monitoring() {
+  const [viewMode, setViewMode] = React.useState<'day' | 'week'>('week');
+
   const categorySegments = useMemo(() => {
     let offset = 0;
     return CATEGORY_DISTRIBUTION_PERCENT.map((item, index) => {
@@ -19,6 +21,13 @@ export default function Monitoring() {
       offset += normalized;
       return segment;
     });
+  }, []);
+
+  const TREND_24_HOURS = useMemo(() => {
+    return Array.from({ length: 24 }, (_, i) => ({
+      label: `${String(i).padStart(2, '0')}:00`,
+      value: 10 + (Math.sin(i / 3) * 5 + Math.random() * 8)
+    }));
   }, []);
 
   const trendBars = TREND_14_DAYS.map((item) => item.value);
@@ -110,14 +119,20 @@ export default function Monitoring() {
               </div>
               <div className="flex gap-2">
                 <button 
-                  onClick={() => toast.success('已切换至日视图')}
-                  className="px-3 py-1 bg-surface-container-low rounded-full text-[10px] font-bold hover:bg-surface-container transition-colors text-on-surface"
+                  onClick={() => {
+                    setViewMode('day');
+                    toast.success('已切换至日视图');
+                  }}
+                  className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors ${viewMode === 'day' ? 'bg-primary text-on-primary shadow-md shadow-primary/20' : 'bg-surface-container-low hover:bg-surface-container text-on-surface'}`}
                 >
                   日视图
                 </button>
                 <button 
-                  onClick={() => toast.success('已切换至周视图')}
-                  className="px-3 py-1 bg-primary text-on-primary rounded-full text-[10px] font-bold hover:bg-primary/90 transition-colors shadow-md shadow-primary/20"
+                  onClick={() => {
+                    setViewMode('week');
+                    toast.success('已切换至周视图');
+                  }}
+                  className={`px-3 py-1 rounded-full text-[10px] font-bold transition-colors ${viewMode === 'week' ? 'bg-primary text-on-primary shadow-md shadow-primary/20' : 'bg-surface-container-low hover:bg-surface-container text-on-surface'}`}
                 >
                   周视图
                 </button>
@@ -130,16 +145,14 @@ export default function Monitoring() {
                 <div className="border-b border-outline-variant/20 w-full h-0"></div>
                 <div className="border-b border-outline-variant/20 w-full h-0"></div>
               </div>
-              {trendBars.map((h, i) => (
-                <div key={i} className={`flex-1 rounded-t-lg transition-all hover:bg-primary/80 ${i === trendBars.length - 1 ? 'bg-primary' : 'bg-primary/30'}`} style={{ height: `${Math.max(8, (h / maxBar) * 100)}%` }}></div>
+              {(viewMode === 'week' ? TREND_14_DAYS : TREND_24_HOURS).map((h, i, arr) => (
+                <div key={i} className={`flex-1 rounded-t-lg transition-all hover:bg-primary/80 ${i === arr.length - 1 ? 'bg-primary' : 'bg-primary/30'}`} style={{ height: `${Math.max(8, (h.value / Math.max(...arr.map(x => x.value), 1)) * 100)}%` }}></div>
               ))}
             </div>
             <div className="flex justify-between mt-4 text-[10px] font-bold text-on-surface-variant px-1">
-              <span>{TREND_14_DAYS[0]?.label}</span>
-              <span>{TREND_14_DAYS[3]?.label}</span>
-              <span>{TREND_14_DAYS[6]?.label}</span>
-              <span>{TREND_14_DAYS[9]?.label}</span>
-              <span>今日 ({TREND_14_DAYS[TREND_14_DAYS.length - 1]?.label})</span>
+              <span>{viewMode === 'week' ? TREND_14_DAYS[0]?.label : TREND_24_HOURS[0]?.label}</span>
+              <span>{viewMode === 'week' ? '本周' : '12H前'}</span>
+              <span>今日 ({viewMode === 'week' ? TREND_14_DAYS[TREND_14_DAYS.length - 1]?.label : TREND_24_HOURS[TREND_24_HOURS.length - 1]?.label})</span>
             </div>
           </div>
         </div>

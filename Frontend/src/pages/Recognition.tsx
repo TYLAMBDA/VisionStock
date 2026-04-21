@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { materialImage } from '../lib/materialImage';
+import { useData } from '../lib/DataContext';
+import { api } from '../lib/api';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface DetectionBox {
@@ -41,8 +43,30 @@ interface RecognitionItem {
 }
 
 export default function Recognition() {
+  const { materials, refreshData } = useData();
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
+
+  const handleQuickInbound = async (item: RecognitionItem) => {
+    try {
+      const mat = materials.find(m => m.name === item.name);
+      if (!mat) {
+        toast.error('未找到对应物料: ' + item.name);
+        return;
+      }
+      await api.post('/inbound', {
+        batch_code: 'AUTO-'+Date.now(),
+        supplier: 'System',
+        operator: 'admin',
+        note: '实时识别一键入库',
+        items: [{ material_id: mat.id, quantity: Number(item.quantity) }]
+      });
+      await refreshData();
+      toast.success(`已将 ${item.quantity} 件 ${item.name} 入库`);
+    } catch(e: any) {
+      toast.error('入库失败: ' + e.message);
+    }
+  };
 
   const detectionBoxes: DetectionBox[] = [
     {
@@ -80,9 +104,9 @@ export default function Recognition() {
     }
   ];
 
-  const recognitionPool: RecognitionItem[] = [
+  const [recognitionPool, setRecognitionPool] = useState<RecognitionItem[]>([
     { name: '拼豆豆子', sku: 'BEAD-004', quantity: '684', confidence: '98.6%', color: 'text-tertiary' }
-  ];
+  ]);
 
   const timelineItems = [
     { time: '14:05:18', name: '拼豆豆子', quantity: '124', color: 'bg-tertiary', textColor: 'text-tertiary', icon: <Puzzle size={16} /> },
@@ -216,6 +240,7 @@ export default function Recognition() {
                   image={materialImage(item.name)}
                   color={item.color}
                   onCorrect={() => handleCorrection(item)}
+                  onInbound={() => handleQuickInbound(item)}
                 />
               ))}
             </div>
@@ -254,12 +279,19 @@ export default function Recognition() {
         </div>
       </div>
 
-      <ManualCorrectionModal isOpen={isCorrectionModalOpen} onClose={() => setIsCorrectionModalOpen(false)} item={selectedItem} />
+      <ManualCorrectionModal 
+        isOpen={isCorrectionModalOpen} 
+        onClose={() => setIsCorrectionModalOpen(false)} 
+        item={selectedItem}
+        onSave={(updatedItem: any) => {
+          setRecognitionPool(prev => prev.map(p => p.sku === updatedItem.sku ? { ...p, ...updatedItem } : p));
+        }}
+      />
     </>
   );
 }
 
-function ResultCard({ name, sku, quantity, confidence, image, color, icon, iconBg, onCorrect }: any) {
+function ResultCard({ name, sku, quantity, confidence, image, color, icon, iconBg, onCorrect, onInbound }: any) {
   return (
     <div className="flex items-center rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-3 shadow-sm">
       <div className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg ${iconBg || 'bg-surface-container'} flex items-center justify-center`}>
@@ -273,7 +305,7 @@ function ResultCard({ name, sku, quantity, confidence, image, color, icon, iconB
       </div>
       <div className="ml-2 flex flex-col space-y-2">
         <button
-          onClick={() => toast.success(`已将 ${quantity} 件 ${name} 入库`)}
+          onClick={onInbound}
           className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-on-primary transition-colors hover:bg-primary/90"
         >
           一键入库
@@ -303,8 +335,13 @@ function TimelineItem({ time, name, quantity, color, textColor, icon, border = '
   );
 }
 
-function ManualCorrectionModal({ isOpen, onClose, item }: { isOpen: boolean; onClose: () => void; item: any }) {
+function ManualCorrectionModal({ isOpen, onClose, item, onSave }: { isOpen: boolean; onClose: () => void; item: any; onSave: (item: any) => void; }) {
   if (!item) return null;
+  const [formData, setFormData] = useState({ name: item.name, sku: item.sku, quantity: item.quantity });
+  // synchronize formData when item changes
+  React.useEffect(() => {
+    if (item) setFormData({ name: item.name, sku: item.sku, quantity: item.quantity });
+  }, [item]);
 
   return (
     <AnimatePresence>
@@ -363,47 +400,51 @@ function ManualCorrectionModal({ isOpen, onClose, item }: { isOpen: boolean; onC
                     <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">物料名称</label>
                     <input
                       type="text"
-                      defaultValue={item.name}
-                      className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 text-sm font-bold text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">SKU 编码</label>
-                      <input
-                        type="text"
-                        defaultValue={item.sku}
-                        className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 font-mono text-sm text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">识别数量</label>
-                      <input
-                        type="number"
-                        defaultValue={item.quantity}
+                        defaultValue={item.name}
+                        onChange={e => setFormData({...formData, name: e.target.value})}
                         className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 text-sm font-bold text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
-                  </div>
 
-                  <div className="rounded-lg border border-tertiary-container/30 bg-tertiary-container/20 p-4">
-                    <p className="text-xs leading-relaxed text-on-surface-variant">
-                      <span className="font-bold text-tertiary">提示：</span>修正后的数据将用于优化 AI 识别模型，请确保输入信息准确。
-                    </p>
-                  </div>
-                </form>
-              </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">SKU 编码</label>
+                        <input
+                          type="text"
+                          defaultValue={item.sku}
+                          onChange={e => setFormData({...formData, sku: e.target.value})}
+                          className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 font-mono text-sm text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">识别数量</label>
+                        <input
+                          type="number"
+                          defaultValue={item.quantity}
+                          onChange={e => setFormData({...formData, quantity: e.target.value})}
+                          className="w-full rounded-lg border-none bg-surface-container-low px-4 py-3 text-sm font-bold text-on-surface transition-all focus:ring-2 focus:ring-primary/20"
+                        />
+                      </div>
+                    </div>
 
-              <div className="flex justify-end gap-3 border-t border-outline-variant/20 bg-surface-container-lowest px-6 py-5 dark:bg-surface-container">
-                <button onClick={onClose} className="rounded-full px-5 py-2.5 text-sm font-bold text-on-surface-variant transition-colors hover:bg-surface-container">
-                  取消
-                </button>
-                <button
-                  onClick={() => {
-                    toast.success('修正已提交，感谢你的反馈');
-                    onClose();
-                  }}
+                    <div className="rounded-lg border border-tertiary-container/30 bg-tertiary-container/20 p-4">
+                      <p className="text-xs leading-relaxed text-on-surface-variant">
+                        <span className="font-bold text-tertiary">提示：</span>修正后的数据将用于优化 AI 识别模型，请确保输入信息准确。
+                      </p>
+                    </div>
+                  </form>
+                </div>
+
+                <div className="flex justify-end gap-3 border-t border-outline-variant/20 bg-surface-container-lowest px-6 py-5 dark:bg-surface-container">
+                  <button onClick={onClose} className="rounded-full px-5 py-2.5 text-sm font-bold text-on-surface-variant transition-colors hover:bg-surface-container">
+                    取消
+                  </button>
+                  <button
+                    onClick={() => {
+                      onSave({ ...item, ...formData });
+                      toast.success('修正已提交，感谢你的反馈');
+                      onClose();
+                    }}
                   className="flex items-center gap-2 rounded-full bg-gradient-to-r from-primary to-primary-container px-6 py-2.5 text-sm font-bold text-on-primary shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] hover:shadow-primary/40 active:scale-95"
                 >
                   <CheckCircle2 size={16} />

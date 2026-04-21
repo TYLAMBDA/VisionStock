@@ -1,0 +1,95 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { api } from './api';
+import { MATERIAL_CATALOG as MOCK_MATERIALS } from './materialCatalog';
+import { 
+  MONITORING_SUMMARY, CATEGORY_DISTRIBUTION, HISTORY_SUMMARY, 
+  LOW_STOCK_ALERTS, RECOGNITION_RECORDS
+} from './operationsData';
+
+const SETTINGS = {
+  low_stock_threshold: 40,
+  critical_stock_threshold: 20,
+  email_notice_enabled: true,
+  theme: 'default',
+};
+
+const NOTIFICATIONS: any[] = [];
+
+interface DataContextState {
+  isLoaded: boolean;
+  materials: any[];
+  monitoringSummary: any;
+  categoryDistribution: any[];
+  historySummary: any;
+  alerts: any[];
+  records: any[];
+  settings: any;
+  notifications: any[];
+  refreshData: () => Promise<void>;
+  updateMaterials: (materials: any[]) => void;
+}
+
+const DataContext = createContext<DataContextState>({
+  isLoaded: false,
+  materials: MOCK_MATERIALS,
+  monitoringSummary: MONITORING_SUMMARY,
+  categoryDistribution: CATEGORY_DISTRIBUTION,
+  historySummary: HISTORY_SUMMARY,
+  alerts: LOW_STOCK_ALERTS,
+  records: RECOGNITION_RECORDS,
+  settings: SETTINGS,
+  notifications: NOTIFICATIONS,
+  refreshData: async () => {},
+  updateMaterials: () => {},
+});
+
+export const useData = () => useContext(DataContext);
+
+export function DataProvider({ children }: { children: React.ReactNode }) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [data, setData] = useState({
+    materials: MOCK_MATERIALS,
+    monitoringSummary: MONITORING_SUMMARY,
+    categoryDistribution: CATEGORY_DISTRIBUTION,
+    historySummary: HISTORY_SUMMARY,
+    alerts: LOW_STOCK_ALERTS,
+    records: RECOGNITION_RECORDS,
+    settings: SETTINGS,
+    notifications: NOTIFICATIONS,
+  });
+
+  const refreshData = async () => {
+    try {
+      const res = await api.get('/boot');
+      setData({
+        materials: res.materials || MOCK_MATERIALS,
+        monitoringSummary: res.monitoringSummary || MONITORING_SUMMARY,
+        categoryDistribution: res.categoryDistributionPercent || CATEGORY_DISTRIBUTION,
+        historySummary: res.historySummary || HISTORY_SUMMARY,
+        alerts: res.lowStockAlerts || LOW_STOCK_ALERTS,
+        records: res.recognitionRecords || RECOGNITION_RECORDS,
+        settings: res.settings || SETTINGS,
+        notifications: res.notifications || NOTIFICATIONS,
+      });
+      setIsLoaded(true);
+    } catch (err) {
+      console.error('Failed to load real data, falling back to mock.', err);
+      setIsLoaded(true);
+    }
+  };
+
+  useEffect(() => {
+    refreshData();
+  }, []);
+
+  return (
+    <DataContext.Provider value={{ 
+      ...data, 
+      isLoaded, 
+      refreshData,
+      updateMaterials: (m) => setData(d => ({ ...d, materials: m }))
+    }}>
+      {children}
+    </DataContext.Provider>
+  );
+}

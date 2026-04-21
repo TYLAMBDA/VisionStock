@@ -12,7 +12,7 @@ from app.shared.contract import ok, paged
 
 router = APIRouter(prefix='/api/v1/frontend', tags=['frontend-compat'])
 
-StockStatus = Literal['sufficient', 'low', 'critical']
+StockStatus = Literal['充足', '低库存', '需补货']
 RecognitionStatus = Literal['success', 'warning', 'error']
 StocktakeStatus = Literal['normal', 'loss', 'surplus']
 
@@ -31,10 +31,10 @@ def _image(seed: str) -> str:
 
 def _status_from_stock(value: int, low: int = 40, critical: int = 20) -> StockStatus:
     if value <= critical:
-        return 'critical'
+        return '需补货'
     if value <= low:
-        return 'low'
-    return 'sufficient'
+        return '低库存'
+    return '充足'
 
 
 def _new_material(
@@ -70,11 +70,11 @@ def _new_material(
 
 STATE: dict[str, Any] = {
     'materials': [
-        _new_material('mtr-0001', 'Milk Cotton Yarn', 'SKU-2024001', 'wool', 135, 'g', 8.9, 24.9),
-        _new_material('mtr-0002', 'Crystal Bead', 'SKU-2024002', 'bead', 480, 'pcs', 2.2, 9.9),
-        _new_material('mtr-0003', 'Stem Wire', 'SKU-2024003', 'tool', 34, 'pcs', 3.0, 12.0),
-        _new_material('mtr-0004', 'Floral Tape', 'SKU-2024004', 'accessory', 17, 'roll', 1.6, 8.0),
-        _new_material('mtr-0005', 'Wool Needle', 'SKU-2024005', 'tool', 22, 'pcs', 3.6, 10.0),
+        _new_material('mtr-0001', '牛奶棉', 'SKU-2024001', '毛线', 135, 'g', 8.9, 24.9),
+        _new_material('mtr-0002', '拼豆豆子', 'SKU-2024002', '拼豆', 480, '盒', 2.2, 9.9),
+        _new_material('mtr-0003', '花艺杆', 'SKU-2024003', '花艺', 34, '根', 3.0, 12.0),
+        _new_material('mtr-0004', '花艺胶带', 'SKU-2024004', '工具', 17, '卷', 1.6, 8.0),
+        _new_material('mtr-0005', '钩针', 'SKU-2024005', '配件', 22, '件', 3.6, 10.0),
     ],
     'recognition_records': [],
     'inventory_transactions': [],
@@ -124,7 +124,7 @@ def _refresh_alerts() -> None:
     for mat in STATE['materials']:
         status = _status_from_stock(mat['stockValue'], low, critical)
         mat['stockStatus'] = status
-        if status == 'sufficient':
+        if status == '充足':
             continue
         alerts.append(
             {
@@ -134,10 +134,10 @@ def _refresh_alerts() -> None:
                 'category': mat['category'],
                 'remainValue': mat['stockValue'],
                 'remainUnit': mat['stockUnit'],
-                'thresholdValue': critical if status == 'critical' else low,
+                'thresholdValue': critical if status == '需补货' else low,
                 'thresholdUnit': mat['stockUnit'],
                 'location': f'A-{mat["id"][-2:]}',
-                'urgent': status == 'critical',
+                'urgent': status == '需补货',
                 'image': mat['image'],
                 'status': 'open',
             }
@@ -326,31 +326,96 @@ async def frontend_history(
 
 @router.post('/inbound')
 async def frontend_inbound(request: Request, payload: InboundRequest):
-    changed: list[dict[str, Any]] = []
-    for item in payload.items:
-        mat = next((x for x in STATE['materials'] if x['id'] == item.material_id), None)
-        if not mat:
-            continue
-        mat['stockValue'] += item.quantity
-        changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': item.quantity, 'new_stock': mat['stockValue']})
-    _refresh_alerts()
-    txn = _record_txn('inbound', changed, payload.operator)
-    return ok(request, {'batchCode': payload.batch_code, 'supplier': payload.supplier, 'updated': changed, 'transaction': txn})
+    from app.container import get_orchestrator
+    from app.application.orchestration import UseCaseContext, CommitStockCommand
+    from app.domain.models import StockOperationType
+    import uuid
+
+    app_instance = request.app
+    container = getattr(app_instance, 'container', None)
+    orchestrator = container.get('orchestrator') if container else None
+    
+    if orchestrator:
+        ctx = UseCaseContext(
+            trace_id=uuid.uuid4().hex,
+            request_id=uuid.uuid4().hex,
+            idempotency_key=uuid.uuid4().hex,
+            operator_id=payload.operator,
+            role_snapshot='admin'
+        )
+        items = [{'product_id': i.material_id, 'quantity': i.quantity} for i in payload.items]
+        res = await orchestrator.inbound.commit(CommitStockCommand(
+            operation=StockOperationType.INBOUND,
+            items=items,
+            reason=payload.note
+        ), ctx)
+        changed: list[dict[str, Any]] = []
+        for i in items:
+            mat = next((x for x in STATE['materials'] if x['id'] == i['product_id']), None)
+            if mat:
+                mat['stockValue'] += i['quantity']
+                changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': i['quantity'], 'new_stock': mat['stockValue']})
+        _refresh_alerts()
+        return ok(request, {'batchCode': payload.batch_code, 'supplier': payload.supplier, 'updated': changed, 'transaction': res})
+    else:
+        changed: list[dict[str, Any]] = []
+        for item in payload.items:
+            mat = next((x for x in STATE['materials'] if x['id'] == item.material_id), None)
+            if not mat:
+                continue
+            mat['stockValue'] += item.quantity
+            changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': item.quantity, 'new_stock': mat['stockValue']})
+        _refresh_alerts()
+        txn = _record_txn('inbound', changed, payload.operator)
+        return ok(request, {'batchCode': payload.batch_code, 'supplier': payload.supplier, 'updated': changed, 'transaction': txn})
 
 
 @router.post('/outbound')
 async def frontend_outbound(request: Request, payload: OutboundRequest):
-    changed: list[dict[str, Any]] = []
-    for item in payload.items:
-        mat = next((x for x in STATE['materials'] if x['id'] == item.material_id), None)
-        if not mat:
-            continue
-        actual = min(item.quantity, mat['stockValue'])
-        mat['stockValue'] -= actual
-        changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': -actual, 'new_stock': mat['stockValue']})
-    _refresh_alerts()
-    txn = _record_txn('outbound', changed, payload.operator)
-    return ok(request, {'reason': payload.reason, 'updated': changed, 'transaction': txn})
+    from app.container import get_orchestrator
+    from app.application.orchestration import UseCaseContext, CommitStockCommand
+    from app.domain.models import StockOperationType
+    import uuid
+
+    app_instance = request.app
+    container = getattr(app_instance, 'container', None)
+    orchestrator = container.get('orchestrator') if container else None
+    
+    if orchestrator:
+        ctx = UseCaseContext(
+            trace_id=uuid.uuid4().hex,
+            request_id=uuid.uuid4().hex,
+            idempotency_key=uuid.uuid4().hex,
+            operator_id=payload.operator,
+            role_snapshot='admin'
+        )
+        items = [{'product_id': i.material_id, 'quantity': i.quantity} for i in payload.items]
+        res = await orchestrator.outbound.commit(CommitStockCommand(
+            operation=StockOperationType.OUTBOUND,
+            items=items,
+            reason=payload.note
+        ), ctx)
+        changed: list[dict[str, Any]] = []
+        for i in items:
+            mat = next((x for x in STATE['materials'] if x['id'] == i['product_id']), None)
+            if mat:
+                actual = min(i['quantity'], mat['stockValue'])
+                mat['stockValue'] -= actual
+                changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': -actual, 'new_stock': mat['stockValue']})
+        _refresh_alerts()
+        return ok(request, {'reason': payload.reason, 'updated': changed, 'transaction': res})
+    else:
+        changed: list[dict[str, Any]] = []
+        for item in payload.items:
+            mat = next((x for x in STATE['materials'] if x['id'] == item.material_id), None)
+            if not mat:
+                continue
+            actual = min(item.quantity, mat['stockValue'])
+            mat['stockValue'] -= actual
+            changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': -actual, 'new_stock': mat['stockValue']})
+        _refresh_alerts()
+        txn = _record_txn('outbound', changed, payload.operator)
+        return ok(request, {'reason': payload.reason, 'updated': changed, 'transaction': txn})
 
 
 @router.get('/alerts')

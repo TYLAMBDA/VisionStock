@@ -8,6 +8,7 @@ type MaterialDetailDrawerProps = {
   isOpen: boolean;
   material: MaterialCatalogItem | null;
   onClose: () => void;
+  onEdit?: () => void;
 };
 
 function statusClass(status: MaterialCatalogItem['stockStatus']) {
@@ -39,7 +40,7 @@ function timeline(material: MaterialCatalogItem) {
   ];
 }
 
-export default function MaterialDetailDrawer({ isOpen, material, onClose }: MaterialDetailDrawerProps) {
+export default function MaterialDetailDrawer({ isOpen, material, onClose, onEdit }: MaterialDetailDrawerProps) {
   if (!material) return null;
 
   return (
@@ -193,7 +194,13 @@ export default function MaterialDetailDrawer({ isOpen, material, onClose }: Mate
               <footer className="absolute bottom-0 left-0 right-0 border-t border-outline-variant/25 bg-surface/90 p-6 backdrop-blur-xl">
                 <div className="flex flex-wrap gap-3">
                   <button
-                    onClick={() => toast.success(`已进入编辑模式：${material.name}`)}
+                    onClick={() => {
+                      if (onEdit) {
+                        onEdit();
+                        onClose();
+                      }
+                      else toast.success(`已进入编辑模式：${material.name}`);
+                    }}
                     className="min-w-36 flex-1 rounded-full border border-outline-variant/30 bg-surface-lowest py-3 text-sm font-bold text-on-surface hover:bg-surface-container-low"
                   >
                     <span className="inline-flex items-center gap-2">

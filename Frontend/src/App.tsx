@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import { DataProvider } from './lib/DataContext';
 import Register from './pages/Register';
 import Recognition from './pages/Recognition';
 import Settings from './pages/Settings';
@@ -24,30 +25,32 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Toaster position="top-center" />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={<Navigate to="/monitoring" replace />} />
-          
-          {/* Protected Routes */}
-          <Route path="/monitoring" element={<ProtectedRoute><Monitoring /></ProtectedRoute>} />
-          <Route path="/workbench" element={<ProtectedRoute><Workbench /></ProtectedRoute>} />
-          <Route path="/stocktake" element={<Navigate to="/workbench" replace />} />
-          <Route path="/recognition" element={<ProtectedRoute><Recognition /></ProtectedRoute>} />
-          <Route path="/analytics" element={<Navigate to="/workbench" replace />} />
-          <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-          <Route path="/alerts" element={<Navigate to="/workbench" replace />} />
-          <Route path="/inbound" element={<ProtectedRoute><Inbound /></ProtectedRoute>} />
-          <Route path="/outbound" element={<ProtectedRoute><Outbound /></ProtectedRoute>} />
-          <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
-          <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
-          
-          <Route path="*" element={<ProtectedRoute><div className="p-8 text-center text-zinc-500">页面开发中...</div></ProtectedRoute>} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <DataProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Toaster position="top-center" />
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/" element={<Navigate to="/monitoring" replace />} />
+            
+            {/* Protected Routes */}
+            <Route path="/monitoring" element={<ProtectedRoute><Monitoring /></ProtectedRoute>} />
+            <Route path="/workbench" element={<ProtectedRoute><Workbench /></ProtectedRoute>} />
+            <Route path="/stocktake" element={<Navigate to="/workbench" replace />} />
+            <Route path="/recognition" element={<ProtectedRoute><Recognition /></ProtectedRoute>} />
+            <Route path="/analytics" element={<Navigate to="/workbench" replace />} />
+            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/alerts" element={<Navigate to="/workbench" replace />} />
+            <Route path="/inbound" element={<ProtectedRoute><Inbound /></ProtectedRoute>} />
+            <Route path="/outbound" element={<ProtectedRoute><Outbound /></ProtectedRoute>} />
+            <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
+            <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
+            
+            <Route path="*" element={<ProtectedRoute><div className="p-8 text-center text-zinc-500">页面开发中...</div></ProtectedRoute>} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </DataProvider>
   );
 }

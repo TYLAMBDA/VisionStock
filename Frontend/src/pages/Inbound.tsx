@@ -18,7 +18,9 @@ import {
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { MATERIAL_CATALOG, MATERIAL_CATEGORY_LABEL, MaterialCatalogItem } from '../lib/materialCatalog';
+import { MATERIAL_CATEGORY_LABEL, MaterialCatalogItem } from '../lib/materialCatalog';
+import { useData } from '../lib/DataContext';
+import { api } from '../lib/api';
 
 type MaterialFilter = '全部' | '毛线' | '串珠' | '配件';
 
@@ -54,6 +56,7 @@ function defaultUnit(item: MaterialCatalogItem) {
 }
 
 export default function Inbound() {
+  const { materials: MATERIAL_CATALOG, refreshData } = useData();
   const [step, setStep] = useState(1);
   const [filter, setFilter] = useState<MaterialFilter>('全部');
   const [selectedMaterialId, setSelectedMaterialId] = useState(MATERIAL_CATALOG[0]?.id ?? '');
@@ -95,7 +98,7 @@ export default function Inbound() {
     }, 1500);
   };
 
-  const handleSubmitInbound = () => {
+  const handleSubmitInbound = async () => {
     const qty = Number(quantity);
     if (!selectedMaterial) {
       toast.error('请先选择物料');
@@ -106,8 +109,20 @@ export default function Inbound() {
       return;
     }
 
-    setStep(3);
-    toast.success(`入库提交成功：${selectedMaterial.name}（${quantity} ${unit}）`);
+    try {
+      await api.post('/inbound', {
+        batch_code: batchCode,
+        supplier: supplier,
+        operator: OPERATOR.name,
+        note: note,
+        items: [{ material_id: selectedMaterial.id, quantity: qty }]
+      });
+      await refreshData();
+      setStep(3);
+      toast.success(`入库提交成功：${selectedMaterial.name}（${quantity} ${unit}）`);
+    } catch (e: any) {
+      toast.error('入库失败: ' + e.message);
+    }
   };
 
   const handleReset = () => {
