@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import NotificationPanel from './NotificationPanel';
 import UserProfilePanel from './UserProfilePanel';
 import ProfileModal from './ProfileModal';
+import { SITE_LOGO, USER_AVATAR } from '../lib/assets';
 import {
   Activity,
   History,
@@ -31,6 +32,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const workbenchActive =
     location.pathname === '/workbench' ||
+    location.pathname === '/review' ||
     location.pathname === '/stocktake' ||
     location.pathname === '/alerts' ||
     location.pathname === '/analytics';
@@ -39,8 +41,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen bg-background font-sans text-on-surface transition-colors">
       <aside className="fixed left-0 top-0 z-50 flex h-screen w-64 flex-col gap-1 overflow-y-auto border-r border-outline-variant/20 bg-surface-lowest p-4 transition-colors">
         <div className="mb-6 px-2">
-          <h1 className="font-headline text-xl font-extrabold text-primary">慧识仓</h1>
-          <p className="text-[10px] uppercase tracking-widest text-on-surface-variant">Intelligent Warehouse</p>
+          <div className="flex items-center gap-3">
+            <img src={SITE_LOGO} alt="慧识仓" className="h-11 w-11 rounded-2xl object-cover shadow-sm ring-1 ring-outline-variant/30" />
+            <div>
+              <h1 className="font-headline text-xl font-extrabold text-primary">慧识仓</h1>
+              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant">Intelligent Warehouse</p>
+            </div>
+          </div>
         </div>
 
         <nav className="flex flex-col gap-1">
@@ -61,7 +68,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center gap-3">
               <img
-                src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=100"
+                src={USER_AVATAR}
                 alt="User"
                 className="h-10 w-10 rounded-full object-cover ring-2 ring-primary-fixed"
               />

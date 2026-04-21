@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Package, Sparkles, Cloud, Shield, Box, Brush, ArrowRight, PartyPopper } from 'lucide-react';
+import { Sparkles, Cloud, Shield, Box, Brush, ArrowRight, PartyPopper } from 'lucide-react';
 import { toast } from 'sonner';
+import { SITE_LOGO } from '../lib/assets';
+import { materialImage } from '../lib/materialImage';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -26,9 +28,7 @@ export default function Register() {
         <div className="hidden lg:flex flex-col justify-center space-y-8 pr-12">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary-container flex items-center justify-center shadow-lg shadow-primary/20">
-                <Package className="text-on-primary" size={28} />
-              </div>
+              <img src={SITE_LOGO} alt="慧识仓" className="h-12 w-12 rounded-2xl object-cover shadow-lg ring-1 ring-outline-variant/30" />
               <span className="font-headline text-3xl font-black text-primary tracking-tight">慧识仓</span>
             </div>
             <h1 className="font-headline text-5xl font-extrabold text-on-surface leading-tight">
@@ -55,15 +55,13 @@ export default function Register() {
           <img
             alt="Artisan workshop setup"
             className="w-full aspect-video object-cover rounded-lg shadow-2xl rotate-1"
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDI-L3awhB3fFon2IAMoUnmHMRCdX7D5uaY7G1j3LMjNwk60jtKjDiJDDzbvu6pqDpS_fXWgjeSQfG7-8-UHJjstNY0B5s2zOZ2iYV4FJb2yS0f8mgrM3n7iHUSKHK-J-VTUsfUPdaKQe_40gm2PeqWVkU7PLsbzWsvzub6TVGgxcb2cg0s_6NGuIMdAoAcITj1QpJIzNx_-HGTsmAY5EvTF7mUqoKID2I4J0FsFJqProeaHjr7RFahJdxKVmXSsEoEgy5eKKFmVbTK"
+            src={materialImage('拼豆豆子')}
           />
         </div>
 
         <div className="bg-surface/80 dark:bg-surface-container-low/80 backdrop-blur-[20px] p-8 md:p-12 rounded-lg shadow-xl border border-outline-variant/20">
           <div className="mb-8 lg:hidden flex flex-col items-center text-center">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary-container flex items-center justify-center mb-3">
-              <Package className="text-on-primary" size={20} />
-            </div>
+            <img src={SITE_LOGO} alt="慧识仓" className="mb-3 h-10 w-10 rounded-xl object-cover shadow-sm ring-1 ring-outline-variant/30" />
             <h2 className="font-headline text-2xl font-black text-primary">慧识仓</h2>
           </div>
 

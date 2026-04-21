@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Boxes,
   Bell,
   BrainCircuit,
   Calendar,
@@ -28,13 +30,13 @@ import {
 import { toast } from 'sonner';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { openNotifications } from '../lib/events';
+import { useData } from '../lib/DataContext';
 import {
   AI_INSIGHTS,
   ANALYTICS_SUMMARY,
   ANALYTICS_TREND,
   CATEGORY_DISTRIBUTION_PERCENT,
   LOW_STOCK_ALERTS,
-  RECOGNITION_RECORDS,
   STOCKTAKE_COMPARISONS,
   STOCKTAKE_SUMMARY,
   TOP_CONSUMED
@@ -46,6 +48,7 @@ type QueueKind = 'warning' | 'stocktake' | 'recognition';
 
 interface QueueItem {
   id: string;
+  recordId?: string;
   title: string;
   subtitle: string;
   metric: string;
@@ -64,8 +67,15 @@ const FILTER_LABELS: Record<QueueFilter, string> = {
 };
 
 export default function Workbench() {
+  const navigate = useNavigate();
+  const { records, materials } = useData();
   const [filter, setFilter] = useState<QueueFilter>('all');
   const [keyword, setKeyword] = useState('');
+
+  const pendingReviewRecords = useMemo(
+    () => records.filter((item) => item.reviewPending ?? item.status !== 'success'),
+    [records]
+  );
 
   const categoryData = useMemo(
     () =>
@@ -78,10 +88,11 @@ export default function Workbench() {
   );
 
   const queueItems = useMemo<QueueItem[]>(() => {
-    const recognitionItems = RECOGNITION_RECORDS.filter((item) => item.status !== 'success')
+    const recognitionItems = pendingReviewRecords
       .slice(0, 6)
       .map((item) => ({
         id: `recognition-${item.id}`,
+        recordId: item.id,
         title: item.name,
         subtitle: `置信度 ${item.confidence}% · ${item.time.slice(5, 16)}`,
         metric: `批次 ${item.batch}`,
@@ -126,7 +137,7 @@ export default function Workbench() {
       }
       return a.title.localeCompare(b.title, 'zh-CN');
     });
-  }, []);
+  }, [pendingReviewRecords]);
 
   const visibleQueue = useMemo(() => {
     return queueItems.filter((item) => {
@@ -152,7 +163,35 @@ export default function Workbench() {
 
   const urgentCount = useMemo(() => queueItems.filter((item) => item.level === 'critical').length, [queueItems]);
   const stocktakeDiffCount = STOCKTAKE_COMPARISONS.filter((item) => item.status !== 'normal').length;
-  const recognitionReviewCount = RECOGNITION_RECORDS.filter((item) => item.status !== 'success').length;
+  const recognitionReviewCount = pendingReviewRecords.length;
+  const recognitionSuccessRate = records.length
+    ? Number(((records.filter((item) => item.status === 'success').length / records.length) * 100).toFixed(1))
+    : ANALYTICS_SUMMARY.aiAccuracy;
+  const totalMaterialUnits = useMemo(
+    () => materials.reduce((sum, item) => sum + Number(item.stockValue || 0), 0),
+    [materials]
+  );
+  const lowStockMaterials = useMemo(
+    () => materials.filter((item) => item.stockStatus !== '充足').length,
+    [materials]
+  );
+  const categoryStockSummary = useMemo(() => {
+    const base = new Map<string, number>();
+    materials.forEach((item) => {
+      const key = item.category || '未分类';
+      base.set(key, (base.get(key) || 0) + Number(item.stockValue || 0));
+    });
+    return Array.from(base.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [materials]);
+  const inventorySpotlight = useMemo(
+    () =>
+      [...materials]
+        .sort((a, b) => Number(a.stockValue || 0) - Number(b.stockValue || 0))
+        .slice(0, 6),
+    [materials]
+  );
 
   return (
     <div className="px-8 pb-10">
@@ -196,7 +235,15 @@ export default function Workbench() {
         </div>
       </header>
 
-      <section className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+      <section className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-5">
+        <SummaryCard
+          title="库存总量"
+          value={totalMaterialUnits}
+          suffix="单位"
+          hint={`${materials.length} 种物料已纳入库存视图`}
+          icon={<Boxes size={22} />}
+          tone="primary"
+        />
         <SummaryCard
           title="待办总量"
           value={queueItems.length}
@@ -209,7 +256,7 @@ export default function Workbench() {
           title="紧急事项"
           value={urgentCount}
           suffix="项"
-          hint={`${LOW_STOCK_ALERTS.filter((item) => item.urgent).length} 项补货风险需要优先处理`}
+          hint={`${lowStockMaterials} 种物料库存偏低，${LOW_STOCK_ALERTS.filter((item) => item.urgent).length} 项需立即补货`}
           icon={<AlertTriangle size={22} />}
           tone="danger"
         />
@@ -223,12 +270,92 @@ export default function Workbench() {
         />
         <SummaryCard
           title="识别准确率"
-          value={ANALYTICS_SUMMARY.aiAccuracy}
+          value={recognitionSuccessRate}
           suffix="%"
           hint={`${recognitionReviewCount} 条记录仍需人工介入`}
           icon={<BrainCircuit size={22} />}
           tone="neutral"
         />
+      </section>
+
+      <section className="mb-8 grid grid-cols-1 gap-8 xl:grid-cols-12">
+        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-5">
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <h3 className="font-headline text-xl font-bold text-on-surface">库存总量面板</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">先看总量，再看各类物料的库存分布与风险集中区。</p>
+            </div>
+            <Boxes className="text-primary" size={22} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <DataRow label="物料总数" value={`${materials.length} 种`} />
+            <DataRow label="库存总量" value={`${totalMaterialUnits} 单位`} />
+            <DataRow label="低库存物料" value={`${lowStockMaterials} 种`} />
+            <DataRow label="库存总值" value={`¥${Number(ANALYTICS_SUMMARY.totalInventoryValue).toLocaleString('zh-CN')}`} />
+          </div>
+
+          <div className="mt-6 space-y-3">
+            {categoryStockSummary.map((item, index) => {
+              const maxValue = categoryStockSummary[0]?.value || 1;
+              return (
+                <div key={item.name} className="rounded-2xl bg-surface-container-low p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-sm font-bold text-on-surface">{item.name}</span>
+                    <span className="font-headline text-sm font-extrabold text-primary">{item.value} 单位</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-container-high">
+                    <div
+                      className={`h-full rounded-full ${index % 2 === 0 ? 'bg-primary' : 'bg-amber-500'}`}
+                      style={{ width: `${Math.max(12, Math.round((item.value / maxValue) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-7">
+          <div className="mb-6 flex items-end justify-between">
+            <div>
+              <h3 className="font-headline text-xl font-bold text-on-surface">库存明细速览</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">优先暴露最需要关注的低库存物料，保持和整体界面一致的审阅节奏。</p>
+            </div>
+            <span className="rounded-full bg-primary/10 px-4 py-2 text-xs font-bold text-primary">Stock Spotlight</span>
+          </div>
+
+          <div className="space-y-4">
+            {inventorySpotlight.map((item) => (
+              <div key={item.id} className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 transition-shadow hover:shadow-sm md:flex-row md:items-center md:justify-between">
+                <div className="flex items-center gap-4">
+                  <img src={item.image} alt={item.name} className="h-16 w-16 rounded-2xl object-cover" />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-bold text-on-surface">{item.name}</h4>
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                        item.stockStatus === '需补货'
+                          ? 'bg-rose-500/10 text-rose-500'
+                          : item.stockStatus === '低库存'
+                          ? 'bg-amber-500/10 text-amber-600'
+                          : 'bg-emerald-500/10 text-emerald-600'
+                      }`}>
+                        {item.stockStatus}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-on-surface-variant">{item.sku} · {item.category} · 库位 {item.location || '未标注'}</p>
+                    <p className="mt-1 text-xs font-bold text-on-surface">{item.supplier}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-3 md:min-w-[290px]">
+                  <MetricPill label="现存" value={`${item.stockValue}${item.stockUnit}`} />
+                  <MetricPill label="进价" value={`¥${Number(item.purchasePrice).toFixed(2)}`} />
+                  <MetricPill label="售价" value={`¥${Number(item.retailPrice).toFixed(2)}`} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="grid grid-cols-1 gap-8 xl:grid-cols-12">
@@ -257,7 +384,13 @@ export default function Workbench() {
             </div>
 
             <div className="space-y-4">
-              {visibleQueue.slice(0, 8).map((item) => QueueCard({ item, itemKey: item.id }))}
+              {visibleQueue.slice(0, 8).map((item) => QueueCard({ item, itemKey: item.id, onOpen: () => {
+                if (item.kind === 'recognition' && item.recordId) {
+                  navigate(`/review?recordId=${encodeURIComponent(item.recordId)}`);
+                  return;
+                }
+                toast.success(`已加入处理队列：${item.action}`);
+              } }))}
               {visibleQueue.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-outline-variant bg-surface-container-lowest px-5 py-8 text-center">
                   <p className="font-semibold text-on-surface">当前筛选条件下没有待处理事项</p>
@@ -504,7 +637,7 @@ function SummaryCard({
   );
 }
 
-function QueueCard({ item, itemKey }: { item: QueueItem; itemKey?: string }) {
+function QueueCard({ item, itemKey, onOpen }: { item: QueueItem; itemKey?: string; onOpen: () => void }) {
   const levelClass =
     item.level === 'critical'
       ? 'border-rose-500/20 bg-rose-500/5'
@@ -538,7 +671,7 @@ function QueueCard({ item, itemKey }: { item: QueueItem; itemKey?: string }) {
       </div>
 
       <button
-        onClick={() => toast.success(`已加入处理队列：${item.action}`)}
+        onClick={onOpen}
         className="inline-flex items-center justify-center gap-2 rounded-full bg-surface-lowest px-4 py-2 text-xs font-bold text-primary shadow-sm ring-1 ring-primary/10 transition-colors hover:bg-primary hover:text-white"
       >
         {item.action}
@@ -570,6 +703,15 @@ function MiniMetric({ title, value, tone }: { title: string; value: string; tone
         {title}
       </div>
       <div className="mt-4 font-headline text-3xl font-extrabold text-on-surface">{value}</div>
+    </div>
+  );
+}
+
+function MetricPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-surface-container-low px-4 py-3 text-center">
+      <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant">{label}</div>
+      <div className="mt-2 text-sm font-bold text-on-surface">{value}</div>
     </div>
   );
 }

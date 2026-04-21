@@ -21,6 +21,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeProvider';
 import { toast } from 'sonner';
+import { USER_AVATAR } from '../lib/assets';
 
 type ViewState = 'profile' | 'change-password';
 
@@ -88,7 +89,7 @@ export default function ProfileModal({ isOpen, onClose }: { isOpen: boolean; onC
                           <img 
                             alt="林晓云" 
                             className="w-full h-full object-cover" 
-                            src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200"
+                            src={USER_AVATAR}
                           />
                         </div>
                         <div className="absolute bottom-0 right-0 bg-secondary-container text-on-secondary-container w-8 h-8 rounded-full border-2 border-surface dark:border-surface-container-low flex items-center justify-center">

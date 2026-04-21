@@ -1,7 +1,11 @@
 from app.application.orchestration import BusinessOrchestrator
 from app.application.workflows import RecognitionWorkflowService
 from app.domain.models import Product
+from pathlib import Path
+
+from app.infrastructure.config import settings
 from app.infrastructure.recognition.mock_yolo import MockYoloRecognitionAdapter
+from app.infrastructure.recognition.yolo_runtime import LocalYoloRecognitionAdapter
 from app.infrastructure.repositories.in_memory import InMemoryStores
 
 stores = InMemoryStores()
@@ -19,7 +23,15 @@ stores.products['SKU-MILK-002'] = Product(
     aliases=['milk'],
     model_labels=['milk'],
 )
-service = RecognitionWorkflowService(stores=stores, recognition_adapter=MockYoloRecognitionAdapter())
+
+
+def _build_recognition_adapter():
+    if settings.yolo_provider == 'mock':
+        return MockYoloRecognitionAdapter()
+    return LocalYoloRecognitionAdapter(model_root=Path.cwd() / 'Yolo')
+
+
+service = RecognitionWorkflowService(stores=stores, recognition_adapter=_build_recognition_adapter())
 orchestrator = BusinessOrchestrator(workflow=service)
 
 

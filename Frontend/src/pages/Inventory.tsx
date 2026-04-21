@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
 import MaterialDetailDrawer from '../components/MaterialDetailDrawer';
-import { materialImage } from '../lib/materialImage';
 import { MaterialCatalogItem } from '../lib/materialCatalog';
 import { useData } from '../lib/DataContext';
 import { motion, AnimatePresence } from 'motion/react';
@@ -49,7 +48,7 @@ export default function Inventory() {
           statusColor: item.stockStatus === '充足' ? 'text-emerald-600' : item.stockStatus === '低库存' ? 'text-on-surface' : 'text-red-600',
           statusDot: item.stockStatus === '充足' ? 'bg-emerald-500' : item.stockStatus === '低库存' ? 'bg-amber-400' : 'bg-red-600',
           price: `¥ ${item.purchasePrice.toFixed(2)}`,
-          image: materialImage(item.name),
+          image: item.image,
           swatchBg: SWATCHES[index % SWATCHES.length],
           badge: index < 4 ? '常用物料' : undefined,
           badgeColor: 'bg-amber-400 text-amber-900',
@@ -485,7 +484,7 @@ function AddMaterialModal({ isOpen, onClose, onAdd, initialData, isEdit }: { isO
                       note: formData.desc,
                       stockValue: Number(formData.stock) || 0,
                       stockUnit: initialData ? initialData.stockUnit : '个',
-                      image: imageUrl,
+                      image: imageUrl || initialData?.image,
                       description: formData.desc,
                       materialSpec: formData.materialSpec || '无说明',
                       weightSpec: formData.weightSpec || '无说明'

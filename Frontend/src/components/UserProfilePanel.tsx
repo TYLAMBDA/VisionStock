@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { LogOut, User, Settings, Shield } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
 export default function UserProfilePanel({ isOpen, onClose, onOpenProfile }: { isOpen: boolean; onClose: () => void; onOpenProfile: () => void }) {
   const { logout } = useAuth();
@@ -52,7 +51,7 @@ export default function UserProfilePanel({ isOpen, onClose, onOpenProfile }: { i
               </button>
               <button 
                 onClick={() => {
-                  toast.info('账户设置功能正在开发中');
+                  navigate('/settings');
                   onClose();
                 }}
                 className="w-full flex items-center gap-3 px-3 py-2 text-sm text-on-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-primary rounded-lg transition-colors"
@@ -62,7 +61,7 @@ export default function UserProfilePanel({ isOpen, onClose, onOpenProfile }: { i
               </button>
               <button 
                 onClick={() => {
-                  toast.info('权限管理功能正在开发中');
+                  navigate('/settings');
                   onClose();
                 }}
                 className="w-full flex items-center gap-3 px-3 py-2 text-sm text-on-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-primary rounded-lg transition-colors"

@@ -1,3 +1,5 @@
+import { appAsset } from './assets';
+
 export const MATERIAL_NAMES = [
   '不织布',
   '冰条线',
@@ -31,5 +33,5 @@ const DEFAULT_MATERIAL = '牛奶棉';
 
 export function materialImage(name: string): string {
   const resolvedName = MATERIAL_SET.has(name) ? name : DEFAULT_MATERIAL;
-  return `/materials/${encodeURIComponent(resolvedName)}.jpg`;
+  return appAsset(`materials/${encodeURIComponent(resolvedName)}.jpg`);
 }

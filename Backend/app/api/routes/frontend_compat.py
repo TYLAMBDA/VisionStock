@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import asdict
 from copy import deepcopy
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
+from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
@@ -25,8 +28,8 @@ def _fmt_ts(ts: datetime) -> str:
     return ts.strftime('%Y-%m-%d %H:%M:%S')
 
 
-def _image(seed: str) -> str:
-    return f'https://picsum.photos/seed/{seed}/320/320'
+def _image(name: str) -> str:
+    return f'/materials/{quote(name)}.jpg'
 
 
 def _status_from_stock(value: int, low: int = 40, critical: int = 20) -> StockStatus:
@@ -37,48 +40,133 @@ def _status_from_stock(value: int, low: int = 40, critical: int = 20) -> StockSt
     return '充足'
 
 
-def _new_material(
-    mid: str,
-    name: str,
-    sku: str,
-    category: str,
-    stock_value: int,
-    stock_unit: str,
-    purchase: float,
-    retail: float,
-) -> dict[str, Any]:
+MATERIAL_NAMES = [
+    '不织布',
+    '冰条线',
+    '卡头平口袋',
+    '带线器',
+    '扭扭棒',
+    '扭扭棒直板夹',
+    '拼豆板',
+    '拼豆熨烫布',
+    '拼豆熨烫机',
+    '拼豆盘',
+    '拼豆豆子',
+    '拼豆针',
+    '棒针',
+    '热熔枪',
+    '牛奶棉',
+    '石膏花芯',
+    '立豆盘',
+    '翘头剪刀',
+    '背胶磁铁',
+    '花艺杆',
+    '花艺胶带',
+    '记号扣',
+    '边夹',
+    '透色星星挂件',
+    '钩针',
+]
+
+COLOR_POOL = ['#EF6B44', '#AB2C5D', '#FEB300', '#FFB7C5', '#6FB1FF', '#7BC67B', '#C98EEA', '#7F8C8D']
+SUPPLIERS = ['雅织工坊', '苏澜材料中心', '云边手作供应社', '星尘配件实验室']
+ORIGINS = ['江苏 苏州', '浙江 杭州', '广东 深圳', '上海 青浦']
+
+
+def _infer_category(name: str) -> str:
+    if '线' in name or '棉' in name:
+        return '毛线'
+    if '拼豆' in name or '立豆' in name:
+        return '拼豆'
+    if '花艺' in name or '石膏花芯' in name or '扭扭棒' in name:
+        return '花艺'
+    if '剪刀' in name or '枪' in name or '针' in name or '带线器' in name:
+        return '工具'
+    return '配件'
+
+
+def _build_description(name: str, category: str) -> str:
+    if category == '毛线':
+        return f'{name} 适合钩织、编织和软装饰品制作，强调触感和色泽稳定性。'
+    if category == '拼豆':
+        return f'{name} 用于拼豆造型、热熔定型和图案组合，适合高频入库与快速识别。'
+    if category == '花艺':
+        return f'{name} 主要服务花艺造型、骨架定型和创意装饰，通常与辅材组合使用。'
+    if category == '工具':
+        return f'{name} 负责切割、固定、压制或辅助定位，影响现场作业效率。'
+    return f'{name} 常用于包装、连接、点缀和成品收纳，是工作台高频消耗型辅材。'
+
+
+def _build_stock(index: int, category: str) -> tuple[int, str]:
+    if category == '毛线':
+        return 40 + ((index * 11) % 160), 'g'
+    if category == '拼豆':
+        return 200 + ((index * 97) % 1500), '颗'
+    if category == '花艺':
+        return 12 + ((index * 3) % 80), '卷'
+    if category == '工具':
+        return 2 + ((index * 2) % 25), '件'
+    return 20 + ((index * 5) % 200), '包'
+
+
+def _build_spec(category: str) -> tuple[str, str]:
+    if category == '毛线':
+        return '100% 棉', '50g/卷'
+    if category == '拼豆':
+        return '食品级塑料', '2.6mm'
+    if category == '花艺':
+        return '复合纤维', '标准装'
+    if category == '工具':
+        return '高碳钢/工程塑料', '单件'
+    return '混合辅材', '标准规格'
+
+
+def _build_location(index: int) -> str:
+    return f'{chr(65 + (index % 4))}-{str((index % 12) + 1).zfill(2)}'
+
+
+def _new_material(index: int, name: str) -> dict[str, Any]:
+    category = _infer_category(name)
+    stock_value, stock_unit = _build_stock(index, category)
+    material_spec, weight_spec = _build_spec(category)
     return {
-        'id': mid,
+        'id': f'mtr-{str(index + 1).zfill(4)}',
         'name': name,
-        'sku': sku,
+        'sku': f'SKU-{2024001 + index}',
         'category': category,
-        'image': _image(mid),
-        'colorHex': '#ab2c5d',
-        'description': f'{name} material',
-        'supplier': 'Default Supplier',
+        'image': _image(name),
+        'colorHex': COLOR_POOL[index % len(COLOR_POOL)],
+        'description': _build_description(name, category),
+        'supplier': SUPPLIERS[index % len(SUPPLIERS)],
         'stockValue': stock_value,
         'stockUnit': stock_unit,
         'stockStatus': _status_from_stock(stock_value),
-        'purchasePrice': purchase,
-        'retailPrice': retail,
-        'materialSpec': 'standard',
-        'origin': 'CN',
-        'weightSpec': f'1 {stock_unit}',
-        'note': 'frontend-compatible seed data',
+        'purchasePrice': round(6 + ((index * 2.17) % 38), 2),
+        'retailPrice': round(18 + ((index * 3.61) % 72), 2),
+        'materialSpec': material_spec,
+        'origin': ORIGINS[index % len(ORIGINS)],
+        'weightSpec': weight_spec,
+        'note': f'{name} 建议单批次使用，避免不同批次出现轻微色差或规格偏差。',
+        'location': _build_location(index),
     }
 
 
 STATE: dict[str, Any] = {
-    'materials': [
-        _new_material('mtr-0001', '牛奶棉', 'SKU-2024001', '毛线', 135, 'g', 8.9, 24.9),
-        _new_material('mtr-0002', '拼豆豆子', 'SKU-2024002', '拼豆', 480, '盒', 2.2, 9.9),
-        _new_material('mtr-0003', '花艺杆', 'SKU-2024003', '花艺', 34, '根', 3.0, 12.0),
-        _new_material('mtr-0004', '花艺胶带', 'SKU-2024004', '工具', 17, '卷', 1.6, 8.0),
-        _new_material('mtr-0005', '钩针', 'SKU-2024005', '配件', 22, '件', 3.6, 10.0),
-    ],
+    'materials': [_new_material(index, name) for index, name in enumerate(MATERIAL_NAMES)],
     'recognition_records': [],
     'inventory_transactions': [],
     'alerts': [],
+    'recognition_live': {
+        'sourceImage': None,
+        'scenario': 'recognition',
+        'detectionBoxes': [],
+        'recognitionPool': [],
+        'timelineItems': [],
+        'lastTaskId': None,
+        'modelName': None,
+        'modelVersion': None,
+        'fallback': False,
+    },
     'settings': {
         'low_stock_threshold': 40,
         'critical_stock_threshold': 20,
@@ -87,6 +175,170 @@ STATE: dict[str, Any] = {
     },
     'operation_logs': [],
 }
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[4]
+
+
+def _materials_root() -> Path:
+    return _repo_root() / 'Frontend' / 'public' / 'materials'
+
+
+def _normalize_text(value: str | None) -> str:
+    if not value:
+        return ''
+    cleaned = unquote(str(value)).replace('\\', '/')
+    cleaned = cleaned.split('/')[-1]
+    cleaned = cleaned.removesuffix('.jpg').removesuffix('.jpeg').removesuffix('.png')
+    return cleaned.strip().lower()
+
+
+def _find_material(*keys: str | None) -> dict[str, Any] | None:
+    normalized_keys = [key for key in (_normalize_text(x) for x in keys) if key]
+    if not normalized_keys:
+        return None
+
+    for key in normalized_keys:
+        for material in STATE['materials']:
+            if key == _normalize_text(material['id']) or key == _normalize_text(material['sku']) or key == _normalize_text(material['name']):
+                return material
+
+    for key in normalized_keys:
+        for material in STATE['materials']:
+            material_name = _normalize_text(material['name'])
+            if material_name in key or key in material_name:
+                return material
+
+    return None
+
+
+def _resolve_material_source(material: dict[str, Any] | None) -> str:
+    if not material:
+        return str(_materials_root())
+    for suffix in ('.jpg', '.jpeg', '.png'):
+        candidate = _materials_root() / f'{material["name"]}{suffix}'
+        if candidate.exists():
+            return str(candidate)
+    return material['image']
+
+
+def _status_from_confidence(confidence: float) -> RecognitionStatus:
+    if confidence >= 90:
+        return 'success'
+    if confidence >= 72:
+        return 'warning'
+    return 'error'
+
+
+def _tone_from_status(status: RecognitionStatus) -> tuple[str, str]:
+    if status == 'success':
+        return 'bg-tertiary', 'text-tertiary'
+    if status == 'warning':
+        return 'bg-primary', 'text-primary'
+    return 'bg-rose-500', 'text-rose-500'
+
+
+def _record_from_result(item, scenario: str, source_image: str | None = None) -> dict[str, Any]:
+    material = _find_material(item.label, item.raw_class, item.product_id, source_image)
+    timestamp = item.source_timestamp or item.captured_at or _utc_now().isoformat()
+    ts = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+    confidence = round(item.confidence.value * 100, 1)
+    status = _status_from_confidence(confidence)
+
+    image = source_image or (material['image'] if material else _image(item.label))
+    name = material['name'] if material else item.label
+    sku = material['sku'] if material else item.product_id
+    unit = material['stockUnit'] if material else item.quantity.unit
+    batch = f'RK-{ts.strftime("%Y%m%d")}-{uuid4().hex[:4].upper()}'
+
+    return {
+        'id': f'rec-{uuid4().hex[:10]}',
+        'time': _fmt_ts(ts),
+        'timestamp': int(ts.timestamp() * 1000),
+        'image': image,
+        'name': name,
+        'sku': sku,
+        'confidence': confidence,
+        'status': status,
+        'operator': 'auto' if status == 'success' else 'manual',
+        'quantity': item.quantity.amount,
+        'unit': unit,
+        'batch': batch,
+        'processingSeconds': round(max(0.1, item.inference_time_ms / 1000), 1),
+        'scenario': scenario,
+        'bbox': list(item.bbox) if item.bbox else None,
+    }
+
+
+def _box_from_record(row: dict[str, Any], index: int) -> dict[str, Any]:
+    bbox = row.get('bbox') or [0.16 + index * 0.03, 0.12 + index * 0.04, 0.78, 0.78]
+    x1, y1, x2, y2 = bbox
+    _, text_color = _tone_from_status(row['status'])
+    return {
+        'name': row['name'],
+        'confidence': f'{row["confidence"]:.1f}%',
+        'top': f'{y1 * 100:.1f}%',
+        'left': f'{x1 * 100:.1f}%',
+        'width': f'{max(8.0, (x2 - x1) * 100):.1f}%',
+        'height': f'{max(8.0, (y2 - y1) * 100):.1f}%',
+        'color': '#ab2c5d' if row['status'] == 'success' else ('#ef6b44' if row['status'] == 'warning' else '#e11d48'),
+        'labelTextClass': 'text-white',
+        'align': 'left',
+        'textColor': text_color,
+    }
+
+
+def _rebuild_live_state(records: list[dict[str, Any]] | None = None, *, source_image: str | None = None, scenario: str | None = None, task_id: str | None = None, model_name: str | None = None, model_version: str | None = None, fallback: bool | None = None) -> None:
+    rows = records if records is not None else [row for row in STATE['recognition_records'] if row.get('pool_status', 'pending') == 'pending'][:6]
+    pool: list[dict[str, Any]] = []
+    grouped: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        key = row['sku']
+        if key not in grouped:
+            _, text_color = _tone_from_status(row['status'])
+            grouped[key] = {
+                'name': row['name'],
+                'sku': row['sku'],
+                'quantity': str(row['quantity']),
+                'confidence': f'{row["confidence"]:.1f}%',
+                'color': text_color,
+                'image': row['image'],
+                'recordId': row['id'],
+            }
+        else:
+            grouped[key]['quantity'] = str(int(grouped[key]['quantity']) + int(row['quantity']))
+            grouped[key]['confidence'] = max(grouped[key]['confidence'], f'{row["confidence"]:.1f}%')
+    pool = list(grouped.values())[:6]
+
+    timeline: list[dict[str, Any]] = []
+    for row in rows[:6]:
+        color, text_color = _tone_from_status(row['status'])
+        timeline.append(
+            {
+                'time': row['time'][-8:],
+                'name': row['name'],
+                'quantity': str(row['quantity']),
+                'color': color,
+                'textColor': text_color,
+            }
+        )
+
+    detection_boxes = [_box_from_record(row, index) for index, row in enumerate(rows[:6])]
+    live = STATE['recognition_live']
+    live['sourceImage'] = source_image or live.get('sourceImage') or (rows[0]['image'] if rows else None)
+    live['scenario'] = scenario or live.get('scenario') or 'recognition'
+    live['detectionBoxes'] = detection_boxes
+    live['recognitionPool'] = pool
+    live['timelineItems'] = timeline
+    if task_id is not None:
+        live['lastTaskId'] = task_id
+    if model_name is not None:
+        live['modelName'] = model_name
+    if model_version is not None:
+        live['modelVersion'] = model_version
+    if fallback is not None:
+        live['fallback'] = fallback
 
 
 def _seed_records() -> None:
@@ -221,6 +473,7 @@ class InboundRequest(BaseModel):
     supplier: str
     operator: str
     note: str | None = None
+    recognition_record_id: str | None = None
     items: list[InboundItem] = Field(min_length=1)
 
 
@@ -248,9 +501,17 @@ class SettingsPatchRequest(BaseModel):
     theme: str | None = None
 
 
+class FrontendRecognitionRunRequest(BaseModel):
+    scenario: Literal['recognition', 'inbound'] = 'recognition'
+    material_id: str | None = None
+    source_uri: str | None = None
+    operator: str = 'frontend'
+
+
 @router.get('/boot')
 async def frontend_boot(request: Request):
     _seed_records()
+    _rebuild_live_state()
     return ok(
         request,
         {
@@ -261,6 +522,7 @@ async def frontend_boot(request: Request):
             'historySummary': _history_summary(),
             'recognitionRecords': deepcopy(STATE['recognition_records']),
             'settings': deepcopy(STATE['settings']),
+            'recognitionLive': deepcopy(STATE['recognition_live']),
         },
     )
 
@@ -355,6 +617,13 @@ async def frontend_inbound(request: Request, payload: InboundRequest):
             if mat:
                 mat['stockValue'] += i['quantity']
                 changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': i['quantity'], 'new_stock': mat['stockValue']})
+        if payload.recognition_record_id:
+            for row in STATE['recognition_records']:
+                if row['id'] == payload.recognition_record_id:
+                    row['pool_status'] = 'inbound_done'
+                    row['removed_at'] = _fmt_ts(_utc_now())
+                    break
+            _rebuild_live_state()
         _refresh_alerts()
         return ok(request, {'batchCode': payload.batch_code, 'supplier': payload.supplier, 'updated': changed, 'transaction': res})
     else:
@@ -365,6 +634,13 @@ async def frontend_inbound(request: Request, payload: InboundRequest):
                 continue
             mat['stockValue'] += item.quantity
             changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': item.quantity, 'new_stock': mat['stockValue']})
+        if payload.recognition_record_id:
+            for row in STATE['recognition_records']:
+                if row['id'] == payload.recognition_record_id:
+                    row['pool_status'] = 'inbound_done'
+                    row['removed_at'] = _fmt_ts(_utc_now())
+                    break
+            _rebuild_live_state()
         _refresh_alerts()
         txn = _record_txn('inbound', changed, payload.operator)
         return ok(request, {'batchCode': payload.batch_code, 'supplier': payload.supplier, 'updated': changed, 'transaction': txn})
@@ -507,8 +783,120 @@ async def frontend_trace(request: Request):
         request,
         {
             'recognitionRecords': deepcopy(STATE['recognition_records']),
+            'recognitionLive': deepcopy(STATE['recognition_live']),
             'inventoryTransactions': deepcopy(STATE['inventory_transactions']),
             'alerts': deepcopy(STATE['alerts']),
             'operationLogs': deepcopy(STATE['operation_logs']),
+        },
+    )
+
+
+@router.get('/recognition/live')
+async def frontend_recognition_live(request: Request):
+    _seed_records()
+    _rebuild_live_state()
+    return ok(
+        request,
+        {
+            'records': deepcopy([row for row in STATE['recognition_records'] if row.get('pool_status', 'pending') == 'pending'][:12]),
+            **deepcopy(STATE['recognition_live']),
+        },
+    )
+
+
+@router.post('/recognition/run')
+async def frontend_recognition_run(request: Request, payload: FrontendRecognitionRunRequest):
+    from app.container import get_service
+    from app.domain.models import RecognitionTask, RecognitionTaskStatus
+
+    _seed_records()
+    service = get_service()
+    material = _find_material(payload.material_id, payload.source_uri) or STATE['materials'][0]
+    source_uri = payload.source_uri or _resolve_material_source(material)
+    task = RecognitionTask(
+        id=f'live-{uuid4().hex[:8]}',
+        source_uri=source_uri,
+        created_by=payload.operator,
+        created_at=_utc_now().isoformat(),
+        status=RecognitionTaskStatus.RUNNING,
+        items=[],
+        business_mode=payload.scenario,
+        trace_id=f'frontend-trace-{uuid4().hex[:8]}',
+        input_source_type='image_single',
+        input_ref=source_uri,
+        input_checksum=uuid4().hex,
+    )
+
+    provider_task_id = await service.recognition_adapter.submit(task.id, source_uri, task.input_source_type)
+    provider_payload: dict[str, Any] | None = None
+    for _ in range(3):
+        queried = await service.recognition_adapter.query(provider_task_id)
+        if queried.get('status') == 'completed':
+            provider_payload = queried
+            break
+    if provider_payload is None:
+        provider_payload = {'status': 'completed', 'results': []}
+
+    normalized_items = await service.recognition_adapter.normalize(task, provider_payload)
+    if not normalized_items and material:
+        provider_payload = {
+            'status': 'completed',
+            'model_name': provider_payload.get('model_name', 'yolo-fallback'),
+            'model_version': provider_payload.get('model_version', 'heuristic-v1'),
+            'normalization_version': 'v1',
+            'results': [
+                {
+                    'raw_class': material['name'],
+                    'confidence': 0.66,
+                    'bbox': [0.18, 0.16, 0.82, 0.84],
+                    'quantity': 1,
+                    'frame_index': 1,
+                    'source_timestamp': _utc_now().isoformat(),
+                    'inference_time_ms': 12,
+                    'track_id': f'frontend-{uuid4().hex[:8]}',
+                    'raw_snapshot_ref': source_uri,
+                }
+            ],
+        }
+        normalized_items = await service.recognition_adapter.normalize(task, provider_payload)
+
+    source_image = material['image'] if material else None
+    new_records = [_record_from_result(item, payload.scenario, source_image) for item in normalized_items]
+    for row in new_records:
+        row['pool_status'] = 'pending'
+        row['removed_at'] = None
+    STATE['recognition_records'] = new_records + STATE['recognition_records']
+    STATE['recognition_records'] = STATE['recognition_records'][:200]
+    _rebuild_live_state(
+        new_records,
+        source_image=source_image,
+        scenario=payload.scenario,
+        task_id=task.id,
+        model_name=provider_payload.get('model_name'),
+        model_version=provider_payload.get('model_version'),
+        fallback=provider_payload.get('model_name') == 'yolo-fallback',
+    )
+    STATE['operation_logs'].append(
+        {
+            'id': f'log-{uuid4().hex[:10]}',
+            'time': _fmt_ts(_utc_now()),
+            'type': 'recognition',
+            'trace_id': task.trace_id,
+            'payload': {
+                'task_id': task.id,
+                'scenario': payload.scenario,
+                'source_uri': source_uri,
+                'record_ids': [row['id'] for row in new_records],
+            },
+        }
+    )
+
+    return ok(
+        request,
+        {
+            'taskId': task.id,
+            'records': new_records,
+            'recognizedMaterial': material,
+            **deepcopy(STATE['recognition_live']),
         },
     )

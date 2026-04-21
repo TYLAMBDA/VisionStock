@@ -21,50 +21,27 @@ export interface MaterialCatalogItem {
   origin: string;
   weightSpec: string;
   note: string;
+  location?: string;
 }
 
-const COLOR_POOL = [
-  '#EF6B44',
-  '#AB2C5D',
-  '#FEB300',
-  '#FFB7C5',
-  '#6FB1FF',
-  '#7BC67B',
-  '#C98EEA',
-  '#7F8C8D'
-];
-
-const SUPPLIERS = [
-  '雅染工坊 (Ya-Dye Studio)',
-  '苏杭丝材中心',
-  '云边手作供应商',
-  '星尘配件实验室'
-];
-
+const COLOR_POOL = ['#EF6B44', '#AB2C5D', '#FEB300', '#FFB7C5', '#6FB1FF', '#7BC67B', '#C98EEA', '#7F8C8D'];
+const SUPPLIERS = ['雅织工坊', '苏澜材料中心', '云边手作供应社', '星尘配件实验室'];
 const ORIGINS = ['江苏 苏州', '浙江 杭州', '广东 深圳', '上海 青浦'];
 
 function inferCategory(name: string): MaterialCategory {
   if (name.includes('线') || name.includes('棉')) return '毛线';
   if (name.includes('拼豆') || name.includes('立豆')) return '拼豆';
-  if (name.includes('花艺') || name.includes('扭扭棒') || name.includes('石膏花芯')) return '花艺';
-  if (
-    name.includes('剪刀') ||
-    name.includes('枪') ||
-    name.includes('针') ||
-    name.includes('夹') ||
-    name.includes('带线器')
-  ) {
-    return '工具';
-  }
+  if (name.includes('花艺') || name.includes('石膏花芯') || name.includes('扭扭棒')) return '花艺';
+  if (name.includes('剪刀') || name.includes('枪') || name.includes('针') || name.includes('带线器')) return '工具';
   return '配件';
 }
 
 function buildDescription(name: string, category: MaterialCategory): string {
-  if (category === '毛线') return `${name}，手感细腻，适合编织、钩织与软装饰类项目。`;
-  if (category === '拼豆') return `${name}，用于拼豆定位、熨烫与图案组合成型。`;
-  if (category === '花艺') return `${name}，适用于花艺造型、骨架定型与创意装饰。`;
-  if (category === '工具') return `${name}，用于切割、固定、连接等工序，提升制作效率。`;
-  return `${name}，常用于包装、点缀、配件连接和成品收纳。`;
+  if (category === '毛线') return `${name} 适合钩织、编织和软装饰品制作，强调触感和色泽稳定性。`;
+  if (category === '拼豆') return `${name} 用于拼豆造型、热熔定型和图案组合，适合高频入库与快速识别。`;
+  if (category === '花艺') return `${name} 主要服务花艺造型、骨架定型和创意装饰，通常与辅材组合使用。`;
+  if (category === '工具') return `${name} 负责切割、固定、压制或辅助定位，影响现场作业效率。`;
+  return `${name} 常用于包装、连接、点缀和成品收纳，是工作台高频消耗型辅材。`;
 }
 
 function buildStock(index: number, category: MaterialCategory): { value: number; unit: string; status: StockStatus } {
@@ -73,9 +50,9 @@ function buildStock(index: number, category: MaterialCategory): { value: number;
 
   if (category === '毛线') return { value: 40 + ((index * 11) % 160), unit: 'g', status };
   if (category === '拼豆') return { value: 200 + ((index * 97) % 1500), unit: '颗', status };
-  if (category === '花艺') return { value: 12 + ((index * 3) % 80), unit: '包', status };
+  if (category === '花艺') return { value: 12 + ((index * 3) % 80), unit: '卷', status };
   if (category === '工具') return { value: 2 + ((index * 2) % 25), unit: '件', status };
-  return { value: 20 + ((index * 5) % 200), unit: '个', status };
+  return { value: 20 + ((index * 5) % 200), unit: '包', status };
 }
 
 function buildSpec(category: MaterialCategory): { materialSpec: string; weightSpec: string } {
@@ -84,6 +61,10 @@ function buildSpec(category: MaterialCategory): { materialSpec: string; weightSp
   if (category === '花艺') return { materialSpec: '复合纤维', weightSpec: '标准装' };
   if (category === '工具') return { materialSpec: '高碳钢/工程塑料', weightSpec: '单件' };
   return { materialSpec: '混合辅材', weightSpec: '标准规格' };
+}
+
+function buildLocation(index: number) {
+  return `${String.fromCharCode(65 + (index % 4))}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
 export const MATERIAL_CATALOG: MaterialCatalogItem[] = MATERIAL_NAMES.map((name, index) => {
@@ -108,7 +89,8 @@ export const MATERIAL_CATALOG: MaterialCatalogItem[] = MATERIAL_NAMES.map((name,
     materialSpec: spec.materialSpec,
     origin: ORIGINS[index % ORIGINS.length],
     weightSpec: spec.weightSpec,
-    note: `${name} 建议单批次使用，避免不同批次存在轻微色差。`
+    note: `${name} 建议单批次使用，避免不同批次出现轻微色差或规格偏差。`,
+    location: buildLocation(index),
   };
 });
 
@@ -117,6 +99,5 @@ export const MATERIAL_CATEGORY_LABEL: Record<MaterialCategory, string> = {
   拼豆: '串珠类',
   工具: '工具类',
   花艺: '花艺类',
-  配件: '配件类'
+  配件: '配件类',
 };
-

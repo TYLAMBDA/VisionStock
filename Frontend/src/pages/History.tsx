@@ -3,20 +3,34 @@ import { Search, Filter, Download, Calendar, CheckCircle2, XCircle, AlertCircle,
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { HISTORY_SUMMARY, RECOGNITION_RECORDS, RecognitionRecord } from '../lib/operationsData';
+import { HISTORY_SUMMARY, RecognitionRecord } from '../lib/operationsData';
+import { useData } from '../lib/DataContext';
 
 export default function History() {
+  const { records } = useData();
   const pageSize = 10;
   const [keyword, setKeyword] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const summary = useMemo(() => {
+    if (!records.length) return HISTORY_SUMMARY;
+    const success = records.filter((item) => item.status === 'success').length;
+    const manual = records.filter((item) => item.status !== 'success').length;
+    const avg = records.reduce((total, item) => total + Number(item.processingSeconds || 0), 0) / records.length;
+    return {
+      todayTotal: records.length,
+      successRate: Number(((success / records.length) * 100).toFixed(1)),
+      manualFixCount: manual,
+      avgSeconds: Number(avg.toFixed(1)),
+    };
+  }, [records]);
 
   const filteredRecords = useMemo(() => {
     const text = keyword.trim().toLowerCase();
-    if (!text) return RECOGNITION_RECORDS;
-    return RECOGNITION_RECORDS.filter((item) =>
+    if (!text) return records;
+    return records.filter((item) =>
       [item.name, item.sku, item.batch, item.time].some((v) => v.toLowerCase().includes(text))
     );
-  }, [keyword]);
+  }, [keyword, records]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const clampedPage = Math.min(currentPage, totalPages);
@@ -86,28 +100,28 @@ export default function History() {
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">今日识别总数</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.todayTotal}</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{summary.todayTotal}</span>
             <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-1">+12%</span>
           </div>
         </div>
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">识别成功率</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.successRate}%</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{summary.successRate}%</span>
             <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-1">+0.2%</span>
           </div>
         </div>
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">人工修正次数</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.manualFixCount}</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{summary.manualFixCount}</span>
             <span className="text-sm font-medium text-red-600 dark:text-red-400 mb-1">-5%</span>
           </div>
         </div>
         <div className="bg-surface-lowest rounded-lg p-6 shadow-sm border border-outline-variant/20">
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">平均识别耗时</p>
           <div className="flex items-end gap-3">
-            <span className="text-3xl font-headline font-extrabold text-on-surface">{HISTORY_SUMMARY.avgSeconds}s</span>
+            <span className="text-3xl font-headline font-extrabold text-on-surface">{summary.avgSeconds}s</span>
             <span className="text-sm font-medium text-on-surface-variant/70 mb-1">/ 件</span>
           </div>
         </div>

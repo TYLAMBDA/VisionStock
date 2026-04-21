@@ -27,6 +27,7 @@ interface DataContextState {
   notifications: any[];
   refreshData: () => Promise<void>;
   updateMaterials: (materials: any[]) => void;
+  updateRecords: (records: any[]) => void;
 }
 
 const DataContext = createContext<DataContextState>({
@@ -41,6 +42,7 @@ const DataContext = createContext<DataContextState>({
   notifications: NOTIFICATIONS,
   refreshData: async () => {},
   updateMaterials: () => {},
+  updateRecords: () => {},
 });
 
 export const useData = () => useContext(DataContext);
@@ -61,8 +63,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const refreshData = async () => {
     try {
       const res = await api.get('/boot');
+      const materials = Array.isArray(res.materials) && res.materials.length >= MOCK_MATERIALS.length ? res.materials : MOCK_MATERIALS;
       setData({
-        materials: res.materials || MOCK_MATERIALS,
+        materials,
         monitoringSummary: res.monitoringSummary || MONITORING_SUMMARY,
         categoryDistribution: res.categoryDistributionPercent || CATEGORY_DISTRIBUTION,
         historySummary: res.historySummary || HISTORY_SUMMARY,
@@ -87,7 +90,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ...data, 
       isLoaded, 
       refreshData,
-      updateMaterials: (m) => setData(d => ({ ...d, materials: m }))
+      updateMaterials: (m) => setData(d => ({ ...d, materials: m })),
+      updateRecords: (r) => setData(d => ({ ...d, records: r }))
     }}>
       {children}
     </DataContext.Provider>

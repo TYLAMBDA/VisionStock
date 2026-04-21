@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     host: str = '0.0.0.0'
     port: int = 8000
     database_url: str
-    yolo_provider: str = 'mock'
+    yolo_provider: str = 'local'
     default_low_stock_threshold: int = 5
     recover_stock_threshold: int = 5
     auto_confirm_threshold: float = 0.9

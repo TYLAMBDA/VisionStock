@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Package, Mail, Lock, Eye, EyeOff, Badge, ChevronDown, Check, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Badge, ChevronDown, Check, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { SITE_LOGO } from '../lib/assets';
+import { materialImage } from '../lib/materialImage';
 
 export default function Login() {
   const [username, setUsername] = useState('admin');
@@ -36,9 +38,7 @@ export default function Login() {
         <section className="hidden md:flex flex-col justify-between p-12 relative overflow-hidden bg-primary/5 dark:bg-primary/10">
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-8">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary-container rounded-full flex items-center justify-center text-on-primary shadow-lg">
-                <Package size={24} />
-              </div>
+              <img src={SITE_LOGO} alt="慧识仓" className="h-12 w-12 rounded-2xl object-cover shadow-lg ring-1 ring-outline-variant/30" />
               <span className="font-headline text-2xl font-black text-primary tracking-tight">慧识仓</span>
             </div>
             <h1 className="font-headline text-5xl font-bold text-on-surface leading-tight mb-6">
@@ -54,7 +54,7 @@ export default function Login() {
             <img
               alt="Artisan studio"
               className="w-full h-full object-cover rounded-lg shadow-xl translate-x-8 translate-y-8"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDux7_bWNseRVtwlS8qmDGehICFfY1fgKHX_cYZG8cH1JLBZ96-3ZAFtlflXtgVvyvtEVj3DCSMiA99Pvl4CoqpnhXENDnnZse1lc60qACqhFegUeM6zAPn7M65BSxm5bSjHgM5IPBLt4OWrLHVe2xkOzyPcdS0rDKHlRPn6UaxAwd2c2wDfGnWEc_Vh9vzg5KWmBc-VA44E0dZE1xFIbNX5d6BO8ThFd1sIJ_JAvzEuFkZ6uHioeAml0QMmkr1zhD0ED8pGN1lUhPt"
+              src={materialImage('牛奶棉')}
             />
             <div className="absolute inset-0 border-[12px] border-secondary/30 rounded-lg -translate-x-4 -translate-y-4 -z-10"></div>
           </div>
@@ -75,9 +75,7 @@ export default function Login() {
         <section className="p-8 md:p-16 flex flex-col justify-center bg-surface dark:bg-surface-container-low">
           <div className="mb-10 text-center md:text-left">
             <div className="md:hidden flex justify-center mb-6">
-              <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary-container rounded-full flex items-center justify-center text-on-primary">
-                <Package size={20} />
-              </div>
+              <img src={SITE_LOGO} alt="慧识仓" className="h-10 w-10 rounded-2xl object-cover shadow-sm ring-1 ring-outline-variant/30" />
             </div>
             <h2 className="font-headline text-3xl font-extrabold text-on-surface mb-2">欢迎回来</h2>
             <p className="text-on-surface-variant">请登录您的管理账户</p>

@@ -14,6 +14,7 @@ import Outbound from './pages/Outbound';
 import Inventory from './pages/Inventory';
 import History from './pages/History';
 import Workbench from './pages/Workbench';
+import ManualReview from './pages/ManualReview';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -37,6 +38,7 @@ export default function App() {
             {/* Protected Routes */}
             <Route path="/monitoring" element={<ProtectedRoute><Monitoring /></ProtectedRoute>} />
             <Route path="/workbench" element={<ProtectedRoute><Workbench /></ProtectedRoute>} />
+            <Route path="/review" element={<ProtectedRoute><ManualReview /></ProtectedRoute>} />
             <Route path="/stocktake" element={<Navigate to="/workbench" replace />} />
             <Route path="/recognition" element={<ProtectedRoute><Recognition /></ProtectedRoute>} />
             <Route path="/analytics" element={<Navigate to="/workbench" replace />} />

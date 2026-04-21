@@ -25,7 +25,7 @@ import { api } from '../lib/api';
 type MaterialFilter = '全部' | '毛线' | '串珠' | '配件';
 
 const MATERIAL_FILTERS: MaterialFilter[] = ['全部', '毛线', '串珠', '配件'];
-const UNIT_OPTIONS = ['克 (g)', '千克 (kg)', '卷 (Roll)', '颗 (Pcs)', '包 (Bag)'];
+const UNIT_OPTIONS = ['克 (g)', '千克 (kg)', '卷 (Roll)', '件 (Pcs)', '包 (Bag)'];
 
 const OPERATOR = {
   name: '林晓',
@@ -50,34 +50,35 @@ function mapCategoryForFilter(item: MaterialCatalogItem, filter: MaterialFilter)
 
 function defaultUnit(item: MaterialCatalogItem) {
   if (item.category === '毛线') return '克 (g)';
-  if (item.category === '拼豆') return '颗 (Pcs)';
+  if (item.category === '拼豆') return '件 (Pcs)';
   if (item.category === '工具') return '件 (Pcs)';
   return '包 (Bag)';
 }
 
 export default function Inbound() {
-  const { materials: MATERIAL_CATALOG, refreshData } = useData();
+  const { materials: materialCatalog, refreshData } = useData();
   const [step, setStep] = useState(1);
   const [filter, setFilter] = useState<MaterialFilter>('全部');
-  const [selectedMaterialId, setSelectedMaterialId] = useState(MATERIAL_CATALOG[0]?.id ?? '');
+  const [selectedMaterialId, setSelectedMaterialId] = useState(materialCatalog[0]?.id ?? '');
   const [isRecognizing, setIsRecognizing] = useState(false);
   const [quantity, setQuantity] = useState('0.00');
   const [unit, setUnit] = useState(UNIT_OPTIONS[0]);
-  const [supplier, setSupplier] = useState(MATERIAL_CATALOG[0]?.supplier ?? '');
+  const [supplier, setSupplier] = useState(materialCatalog[0]?.supplier ?? '');
   const [batchCode, setBatchCode] = useState(createBatchCode());
   const [note, setNote] = useState('');
+  const [recognitionHint, setRecognitionHint] = useState<{ name: string; confidence: string; quantity: string; fallback?: boolean } | null>(null);
 
   const selectedMaterial = useMemo(
-    () => MATERIAL_CATALOG.find((item) => item.id === selectedMaterialId) ?? MATERIAL_CATALOG[0],
-    [selectedMaterialId]
+    () => materialCatalog.find((item) => item.id === selectedMaterialId) ?? materialCatalog[0],
+    [materialCatalog, selectedMaterialId]
   );
 
   const filteredMaterials = useMemo(
-    () => MATERIAL_CATALOG.filter((item) => mapCategoryForFilter(item, filter)).slice(0, 6),
-    [filter]
+    () => materialCatalog.filter((item) => mapCategoryForFilter(item, filter)).slice(0, 6),
+    [filter, materialCatalog]
   );
 
-  const suppliers = useMemo(() => Array.from(new Set(MATERIAL_CATALOG.map((item) => item.supplier))), []);
+  const suppliers = useMemo(() => Array.from(new Set(materialCatalog.map((item) => item.supplier))), [materialCatalog]);
 
   useEffect(() => {
     if (!selectedMaterial) return;
@@ -85,17 +86,41 @@ export default function Inbound() {
     setUnit(defaultUnit(selectedMaterial));
   }, [selectedMaterial]);
 
-  const handleRecognize = () => {
+  const handleRecognize = async () => {
+    const target = selectedMaterial || filteredMaterials[0] || materialCatalog[0];
+    if (!target) {
+      toast.error('暂无可识别物料');
+      return;
+    }
+
     setIsRecognizing(true);
-    toast.info('AI 识别已启动，正在提取物料纹理与颜色特征...');
-    window.setTimeout(() => {
-      const target = filteredMaterials[0] ?? MATERIAL_CATALOG[0];
-      setSelectedMaterialId(target.id);
-      setQuantity(target.category === '毛线' ? '120.00' : target.category === '拼豆' ? '300.00' : '24.00');
+    toast.info('YOLO 识别已启动，正在提取物料特征...');
+    try {
+      const res = await api.post('/recognition/run', {
+        scenario: 'inbound',
+        material_id: target.id,
+        operator: OPERATOR.name
+      });
+      const first = res.recognitionPool?.[0];
+      const recognizedMaterial = res.recognizedMaterial || target;
+      const recognizedQuantity = first?.quantity || (recognizedMaterial.category === '毛线' ? '120' : recognizedMaterial.category === '拼豆' ? '300' : '24');
+
+      setSelectedMaterialId(recognizedMaterial.id);
+      setQuantity(recognizedQuantity);
+      setRecognitionHint({
+        name: first?.name || recognizedMaterial.name,
+        confidence: first?.confidence || '66.0%',
+        quantity: recognizedQuantity,
+        fallback: Boolean(res.fallback)
+      });
       setStep(2);
+      await refreshData();
+      toast.success(`识别完成，已匹配到 ${first?.name || recognizedMaterial.name}`);
+    } catch (error: any) {
+      toast.error('识别失败: ' + error.message);
+    } finally {
       setIsRecognizing(false);
-      toast.success(`识别完成，已匹配到 ${target.name}`);
-    }, 1500);
+    }
   };
 
   const handleSubmitInbound = async () => {
@@ -112,16 +137,16 @@ export default function Inbound() {
     try {
       await api.post('/inbound', {
         batch_code: batchCode,
-        supplier: supplier,
+        supplier,
         operator: OPERATOR.name,
-        note: note,
+        note,
         items: [{ material_id: selectedMaterial.id, quantity: qty }]
       });
       await refreshData();
       setStep(3);
-      toast.success(`入库提交成功：${selectedMaterial.name}（${quantity} ${unit}）`);
-    } catch (e: any) {
-      toast.error('入库失败: ' + e.message);
+      toast.success(`入库提交成功: ${selectedMaterial.name} / ${quantity} ${unit}`);
+    } catch (error: any) {
+      toast.error('入库失败: ' + error.message);
     }
   };
 
@@ -129,8 +154,9 @@ export default function Inbound() {
     setStep(1);
     setQuantity('0.00');
     setNote('');
+    setRecognitionHint(null);
     setBatchCode(createBatchCode());
-    toast.info('已取消本次录入');
+    toast.info('本次录入已重置');
   };
 
   return (
@@ -164,7 +190,7 @@ export default function Inbound() {
 
       <div className="space-y-7 p-8">
         <section className="mx-auto flex max-w-5xl items-center gap-3">
-          <StepCard step={1} title="选择物料" desc="检索或识别系统物料" active={step >= 1} />
+          <StepCard step={1} title="选择物料" desc="检索或调用识别系统锁定物料" active={step >= 1} />
           <ArrowRight className="text-primary/45" size={18} />
           <StepCard step={2} title="核对参数" desc="填写数量与供应信息" active={step >= 2} />
           <ArrowRight className="text-primary/45" size={18} />
@@ -180,21 +206,21 @@ export default function Inbound() {
                   识别助手
                 </h3>
                 <span className="rounded-full bg-secondary-container px-2 py-1 text-[10px] font-bold text-on-secondary-container">
-                  AI 强力驱动
+                  YOLO 驱动
                 </span>
               </div>
               <div className="relative overflow-hidden rounded-2xl bg-zinc-900">
                 <img
-                  src={selectedMaterial.image}
-                  alt={selectedMaterial.name}
+                  src={selectedMaterial?.image}
+                  alt={selectedMaterial?.name}
                   className={`aspect-square w-full object-cover transition-all duration-700 ${isRecognizing ? 'scale-105 blur-[1px]' : 'opacity-65'}`}
                 />
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
                   <div className="mb-3 rounded-full border border-white/25 bg-white/15 p-4">
                     <Camera size={28} />
                   </div>
-                  <p className="text-sm font-semibold">开启实时识别</p>
-                  <p className="mt-1 text-[10px] text-white/65">支持毛线、串珠、工具与配件</p>
+                  <p className="text-sm font-semibold">启动实时识别</p>
+                  <p className="mt-1 text-[10px] text-white/65">识别结果会同步到识别结果池和时间线</p>
                 </div>
                 <FrameCorner className="left-4 top-4 border-l-2 border-t-2" />
                 <FrameCorner className="right-4 top-4 border-r-2 border-t-2" />
@@ -203,7 +229,7 @@ export default function Inbound() {
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <button
-                  onClick={() => toast.info('上传识别功能已就绪')}
+                  onClick={() => toast.info('上传识别能力待接入')}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-container-low py-3 text-sm font-bold text-on-surface hover:bg-surface-container"
                 >
                   <Upload size={16} /> 上传照片
@@ -214,9 +240,27 @@ export default function Inbound() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary-container py-3 text-sm font-bold text-on-primary shadow-md shadow-primary/25 disabled:opacity-60"
                 >
                   {isRecognizing ? <RefreshCw size={16} className="animate-spin" /> : <Camera size={16} />}
-                  {isRecognizing ? '识别中...' : '拍摄照片'}
+                  {isRecognizing ? '识别中...' : '拍摄识别'}
                 </button>
               </div>
+              {recognitionHint && (
+                <div className="mt-4 rounded-2xl border border-outline-variant/20 bg-surface-container-low px-4 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant">Latest Match</p>
+                      <p className="mt-1 text-sm font-bold text-on-surface">{recognitionHint.name}</p>
+                    </div>
+                    {recognitionHint.fallback && (
+                      <span className="rounded-full bg-secondary-container px-2 py-1 text-[10px] font-bold text-on-secondary-container">
+                        Fallback
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs text-on-surface-variant">
+                    置信度 {recognitionHint.confidence} · 建议入库数量 {recognitionHint.quantity}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="rounded-lg border border-tertiary-container/25 bg-tertiary-container/10 p-5">
@@ -225,7 +269,7 @@ export default function Inbound() {
                 小贴士
               </h4>
               <p className="text-xs leading-relaxed text-on-tertiary-container/85">
-                为了获得更好的识别精度，请在光线充足的环境下拍摄材料，并尽量保持背景整洁。单次识别建议只放置一种颜色的物料。
+                为了得到更好的识别精度，请在光线充足的环境下拍摄物料，并尽量保持背景整洁。单次识别建议只放置一种物料。
               </p>
             </div>
           </div>
@@ -338,7 +382,7 @@ export default function Inbound() {
                       onClick={() => {
                         const nextCode = createBatchCode();
                         setBatchCode(nextCode);
-                        toast.success(`已生成新批次号：${nextCode}`);
+                        toast.success(`已生成新批次号: ${nextCode}`);
                       }}
                       className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-on-surface-variant hover:bg-surface-container"
                     >
@@ -354,7 +398,7 @@ export default function Inbound() {
                     </span>
                     <span className="text-sm font-medium text-on-surface">{OPERATOR.name} ({OPERATOR.role})</span>
                     <button
-                      onClick={() => toast.info('经办人切换功能待接入')}
+                      onClick={() => toast.info('经办人切换待接入')}
                       className="ml-auto rounded-full p-1 text-on-surface-variant hover:bg-surface-container"
                     >
                       <ArrowRight size={14} />
@@ -427,4 +471,3 @@ function StepCard({ step, title, desc, active }: { step: number; title: string; 
 function FrameCorner({ className }: { className: string }) {
   return <span className={`absolute h-8 w-8 rounded-sm border-primary-container ${className}`} />;
 }
-
