@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "RC 01 架构边界"
+  short_description: "仅在 ResultCage 内执行架构边界定义"
+  default_prompt: "读取 1架构边界skill.md 与后端工程约束，完成架构边界相关任务。"

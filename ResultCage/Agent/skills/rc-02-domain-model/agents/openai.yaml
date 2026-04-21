@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "RC 02 领域模型"
+  short_description: "仅在 ResultCage 内执行领域建模"
+  default_prompt: "读取 2领域模型skill.md 与后端工程约束，完成领域模型相关任务。"

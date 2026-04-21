@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "RC 09 测试稳定性"
+  short_description: "仅在 ResultCage 内执行测试与稳定性设计"
+  default_prompt: "读取 9测试与稳定性skill.md 与后端工程约束，完成测试与稳定性相关任务。"

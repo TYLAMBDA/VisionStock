@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "RC 08 查询分析"
+  short_description: "仅在 ResultCage 内执行查询分析设计"
+  default_prompt: "读取 8查询分析skill.md 与后端工程约束，完成查询分析相关任务。"

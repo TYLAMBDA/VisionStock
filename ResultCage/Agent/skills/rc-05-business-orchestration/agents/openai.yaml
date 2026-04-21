@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "RC 05 业务编排"
+  short_description: "仅在 ResultCage 内执行业务编排"
+  default_prompt: "读取 5业务编排skill.md 与后端工程约束，完成业务编排相关任务。"

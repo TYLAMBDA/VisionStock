@@ -1,0 +1,3 @@
+@echo off
+set BACKEND_PORT=8000
+set FRONTEND_PORT=5173

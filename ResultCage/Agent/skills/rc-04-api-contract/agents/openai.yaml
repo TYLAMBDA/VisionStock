@@ -1,0 +1,4 @@
+﻿interface:
+  display_name: "RC 04 接口契约"
+  short_description: "仅在 ResultCage 内执行接口契约设计"
+  default_prompt: "读取 4接口契约skill.md 与后端工程约束，完成接口契约相关任务。"
