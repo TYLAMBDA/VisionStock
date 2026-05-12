@@ -9,6 +9,7 @@ type MaterialDetailDrawerProps = {
   material: MaterialCatalogItem | null;
   onClose: () => void;
   onEdit?: () => void;
+  onReplenish?: (material: MaterialCatalogItem) => void;
 };
 
 function statusClass(status: MaterialCatalogItem['stockStatus']) {
@@ -40,7 +41,7 @@ function timeline(material: MaterialCatalogItem) {
   ];
 }
 
-export default function MaterialDetailDrawer({ isOpen, material, onClose, onEdit }: MaterialDetailDrawerProps) {
+export default function MaterialDetailDrawer({ isOpen, material, onClose, onEdit, onReplenish }: MaterialDetailDrawerProps) {
   if (!material) return null;
 
   return (
@@ -216,7 +217,13 @@ export default function MaterialDetailDrawer({ isOpen, material, onClose, onEdit
                     </span>
                   </button>
                   <button
-                    onClick={() => toast.success(`已生成补货单：${material.name}`)}
+                    onClick={() => {
+                      if (onReplenish) {
+                        onReplenish(material);
+                        return;
+                      }
+                      toast.success(`已生成补货单：${material.name}`);
+                    }}
                     className="min-w-48 flex-[1.4] rounded-full bg-gradient-to-r from-primary to-primary-container py-3 text-sm font-bold text-on-primary shadow-lg shadow-primary/25"
                   >
                     <span className="inline-flex items-center gap-2">

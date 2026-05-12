@@ -1,5 +1,6 @@
 import React from 'react';
 import { Bell, X, Minus, Plus, AlertTriangle, PlusCircle, FileEdit, ChevronDown, Activity, Send, AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -60,12 +61,12 @@ export default function Outbound() {
           <div className="h-6 w-px bg-outline-variant mx-2"></div>
           <nav className="flex items-center gap-6">
             <span className="text-primary font-semibold cursor-default">新建出库单</span>
-            <span 
-              onClick={() => toast.info('正在加载出库历史...')}
+            <Link
+              to="/outbound/history"
               className="text-on-surface-variant hover:text-primary transition-colors cursor-pointer font-medium"
             >
               出库历史回顾
-            </span>
+            </Link>
           </nav>
         </div>
         <div className="flex items-center gap-4">

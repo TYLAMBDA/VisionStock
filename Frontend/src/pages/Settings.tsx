@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, LayoutGrid, Mail, Palette, Plus, Search, Shield, UserCog, X } from 'lucide-react';
+import { Bell, LayoutGrid, Mail, Palette, Plus, Shield, UserCog, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -56,14 +56,6 @@ export default function Settings() {
           <p className="mt-1 text-sm text-on-surface-variant">统一管理用户状态、权限边界、通知策略与物料分类。</p>
         </div>
         <div className="flex items-center gap-4">
-          <div className="relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" size={16} />
-            <input
-              className="w-64 rounded-full bg-surface-container-low py-2 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:ring-2 focus:ring-primary/20"
-              placeholder="搜索设置项..."
-              type="text"
-            />
-          </div>
           <button onClick={openNotifications} className="rounded-full p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low">
             <Bell size={20} />
           </button>

@@ -11,6 +11,7 @@ import Settings from './pages/Settings';
 import Monitoring from './pages/Monitoring';
 import Inbound from './pages/Inbound';
 import Outbound from './pages/Outbound';
+import OutboundHistory from './pages/OutboundHistory';
 import Inventory from './pages/Inventory';
 import History from './pages/History';
 import Workbench from './pages/Workbench';
@@ -46,6 +47,7 @@ export default function App() {
             <Route path="/alerts" element={<Navigate to="/workbench" replace />} />
             <Route path="/inbound" element={<ProtectedRoute><Inbound /></ProtectedRoute>} />
             <Route path="/outbound" element={<ProtectedRoute><Outbound /></ProtectedRoute>} />
+            <Route path="/outbound/history" element={<ProtectedRoute><OutboundHistory /></ProtectedRoute>} />
             <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
             <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
             

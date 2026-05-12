@@ -25,7 +25,7 @@ import { api } from '../lib/api';
 type MaterialFilter = '全部' | '毛线' | '串珠' | '配件';
 
 const MATERIAL_FILTERS: MaterialFilter[] = ['全部', '毛线', '串珠', '配件'];
-const UNIT_OPTIONS = ['克 (g)', '千克 (kg)', '卷 (Roll)', '件 (Pcs)', '包 (Bag)'];
+
 
 const OPERATOR = {
   name: '林晓',
@@ -35,6 +35,7 @@ const OPERATOR = {
 function createBatchCode() {
   const date = new Date();
   const year = date.getFullYear();
+
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   const serial = String(Math.floor(100 + Math.random() * 900));
@@ -48,22 +49,16 @@ function mapCategoryForFilter(item: MaterialCatalogItem, filter: MaterialFilter)
   return item.category === '配件' || item.category === '花艺' || item.category === '工具';
 }
 
-function defaultUnit(item: MaterialCatalogItem) {
-  if (item.category === '毛线') return '克 (g)';
-  if (item.category === '拼豆') return '件 (Pcs)';
-  if (item.category === '工具') return '件 (Pcs)';
-  return '包 (Bag)';
-}
-
 export default function Inbound() {
   const { materials: materialCatalog, refreshData } = useData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [step, setStep] = useState(1);
   const [filter, setFilter] = useState<MaterialFilter>('全部');
+  const [keyword, setKeyword] = useState('');
   const [selectedMaterialId, setSelectedMaterialId] = useState(materialCatalog[0]?.id ?? '');
   const [isRecognizing, setIsRecognizing] = useState(false);
   const [quantity, setQuantity] = useState('0.00');
-  const [unit, setUnit] = useState(UNIT_OPTIONS[0]);
+  const [unit, setUnit] = useState(materialCatalog[0]?.stockUnit || '个');
   const [supplier, setSupplier] = useState(materialCatalog[0]?.supplier ?? '');
   const [batchCode, setBatchCode] = useState(createBatchCode());
   const [note, setNote] = useState('');
@@ -75,17 +70,25 @@ export default function Inbound() {
     [materialCatalog, selectedMaterialId]
   );
 
-  const filteredMaterials = useMemo(
-    () => materialCatalog.filter((item) => mapCategoryForFilter(item, filter)).slice(0, 6),
-    [filter, materialCatalog]
-  );
+  const filteredMaterials = useMemo(() => {
+    const text = keyword.trim().toLowerCase();
+    return materialCatalog
+      .filter((item) => mapCategoryForFilter(item, filter))
+      .filter((item) => {
+        if (!text) return true;
+        return [item.name, item.sku, item.category, item.supplier, item.location]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(text));
+      })
+      .slice(0, 6);
+  }, [filter, keyword, materialCatalog]);
 
   const suppliers = useMemo(() => Array.from(new Set(materialCatalog.map((item) => item.supplier))), [materialCatalog]);
 
   useEffect(() => {
     if (!selectedMaterial) return;
     setSupplier(selectedMaterial.supplier);
-    setUnit(defaultUnit(selectedMaterial));
+    setUnit(selectedMaterial.stockUnit);
   }, [selectedMaterial]);
 
   const handleRecognize = async (sourceUri?: string) => {
@@ -193,6 +196,8 @@ export default function Inbound() {
           <div className="relative group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary" size={16} />
             <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
               className="w-72 rounded-full bg-surface-container-low py-2 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:ring-2 focus:ring-primary/20"
               placeholder="搜索已入库物料..."
               type="text"
@@ -338,49 +343,30 @@ export default function Inbound() {
                     <p className="mt-1 text-[10px] text-on-surface-variant">编号: {item.sku}</p>
                   </button>
                 ))}
-                <button
-                  onClick={() => toast.info('可在库存管理页登记新规格')}
-                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-outline-variant/35 p-4 text-on-surface-variant hover:border-primary/60 hover:text-primary"
-                >
-                  <Plus size={20} />
-                  <p className="mt-2 text-xs font-bold">登记新规格</p>
-                </button>
+                {filteredMaterials.length === 0 && (
+                  <div className="rounded-2xl border border-dashed border-outline-variant/35 bg-surface-container-low p-4 text-sm font-bold text-on-surface-variant md:col-span-3">
+                    没有匹配的物料
+                  </div>
+                )}
               </div>
-            </section>
-
-            <section className="rounded-lg bg-surface-lowest p-7 shadow-sm">
-              <div className="mb-6 flex items-center gap-2">
-                <Edit3 size={18} className="text-primary" />
-                <h3 className="font-headline text-2xl font-bold text-on-surface">入库详情</h3>
-              </div>
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              
+              <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-on-surface-variant">入库数量</label>
-                  <div className="flex items-center overflow-hidden rounded-xl bg-surface-container-low">
+                  <div className="relative">
                     <input
-                      value={quantity}
-                      onChange={(event) => {
-                        setQuantity(event.target.value);
-                        if (step < 2) setStep(2);
-                      }}
-                      className="w-full bg-transparent px-4 py-3 text-lg font-bold text-on-surface focus:ring-0"
                       type="number"
-                      placeholder="0.00"
+                      value={quantity}
+                      onChange={(event) => setQuantity(event.target.value)}
+                      className="w-full rounded-xl bg-surface-container-low px-4 py-3 pr-16 text-sm font-semibold text-on-surface focus:ring-0"
                     />
-                    <div className="h-6 w-px bg-outline-variant/40" />
-                    <select
-                      value={unit}
-                      onChange={(event) => setUnit(event.target.value)}
-                      className="bg-transparent px-4 py-3 text-sm font-bold text-on-surface focus:ring-0"
-                    >
-                      {UNIT_OPTIONS.map((option) => (
-                        <option key={option}>{option}</option>
-                      ))}
-                    </select>
+                    <div className="absolute right-0 top-0 flex h-full items-center justify-center rounded-r-xl border-l border-outline-variant/20 bg-surface-container px-4 text-sm font-bold text-on-surface-variant">
+                      {unit}
+                    </div>
                   </div>
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-on-surface-variant">供应商信息</label>
+                  <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-on-surface-variant">供应来源</label>
                   <select
                     value={supplier}
                     onChange={(event) => setSupplier(event.target.value)}
@@ -426,6 +412,7 @@ export default function Inbound() {
                     </button>
                   </div>
                 </div>
+                
                 <div className="md:col-span-2">
                   <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-on-surface-variant">备注事项</label>
                   <textarea
@@ -437,6 +424,7 @@ export default function Inbound() {
                   />
                 </div>
               </div>
+              
               <div className="mt-6 flex items-center justify-end gap-3">
                 <button onClick={handleReset} className="px-7 py-3 text-sm font-bold text-on-surface-variant hover:text-on-surface">
                   取消

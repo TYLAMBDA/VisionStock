@@ -1,4 +1,4 @@
-import { MATERIAL_CATALOG, MaterialCatalogItem, MaterialCategory } from './materialCatalog';
+import { MATERIAL_CATALOG, MaterialCatalogItem, MaterialCategory, UNIT_MAP } from './materialCatalog';
 
 export type RecognitionStatus = 'success' | 'warning' | 'error';
 
@@ -52,13 +52,7 @@ function formatDateTime(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-function categoryUnit(category: MaterialCategory) {
-  if (category === '毛线') return 'g';
-  if (category === '拼豆') return '颗';
-  if (category === '工具') return '件';
-  if (category === '花艺') return '包';
-  return '个';
-}
+
 
 function quantityByCategory(item: MaterialCatalogItem, index: number) {
   if (item.category === '毛线') return 30 + ((index * 9) % 120);
@@ -83,7 +77,7 @@ export const RECOGNITION_RECORDS: RecognitionRecord[] = Array.from({ length: MAT
   const timestamp = new Date(now.getTime() - index * 37 * 60 * 1000);
   const confidence = confidenceAt(index);
   const status = statusFromConfidence(confidence);
-  const unit = categoryUnit(item.category);
+  const unit = UNIT_MAP[item.name] || '个';
   const quantity = quantityByCategory(item, index);
 
   return {
@@ -237,7 +231,7 @@ const topMax = Math.max(...topConsumed.map((item) => item.value), 1);
 export const TOP_CONSUMED = topConsumed.map((item, index) => ({
   rank: index + 1,
   name: item.name,
-  value: `${item.value} 单位`,
+  value: `${item.value} ${UNIT_MAP[item.name] || '个'}`,
   percent: `${Math.round((item.value / topMax) * 100)}%`
 }));
 
@@ -257,7 +251,7 @@ export const AI_INSIGHTS = [
     title: `物料：${LOW_STOCK_ALERTS[0]?.name ?? '牛奶棉'}`,
     badge: '高危',
     badgeColor: 'bg-amber-500',
-    desc: `该物料库存已降至阈值以下，预计 3 天内断货。建议本周补货 ${LOW_STOCK_ALERTS[0] ? LOW_STOCK_ALERTS[0].thresholdValue - LOW_STOCK_ALERTS[0].remainValue : 20} ${LOW_STOCK_ALERTS[0]?.remainUnit ?? '件'}。`
+    desc: `该物料库存已降至阈值以下，预计 3 天内断货。建议本周补货 ${LOW_STOCK_ALERTS[0] ? LOW_STOCK_ALERTS[0].thresholdValue - LOW_STOCK_ALERTS[0].remainValue : 20} ${LOW_STOCK_ALERTS[0]?.remainUnit ?? '个'}。`
   },
   {
     title: '策略：季节性备货提醒',

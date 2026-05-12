@@ -10,8 +10,6 @@ import {
   ClipboardList,
   Download,
   RefreshCw,
-  Search,
-  Sparkles,
   Target,
   TrendingUp
 } from 'lucide-react';
@@ -29,10 +27,10 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import { ThemeToggle } from '../components/ThemeToggle';
+import ReplenishmentModal, { type ReplenishmentItem } from '../components/ReplenishmentModal';
 import { openNotifications } from '../lib/events';
 import { useData } from '../lib/DataContext';
 import {
-  AI_INSIGHTS,
   ANALYTICS_SUMMARY,
   ANALYTICS_TREND,
   CATEGORY_DISTRIBUTION_PERCENT,
@@ -70,7 +68,7 @@ export default function Workbench() {
   const navigate = useNavigate();
   const { records, materials } = useData();
   const [filter, setFilter] = useState<QueueFilter>('all');
-  const [keyword, setKeyword] = useState('');
+  const [replenishItem, setReplenishItem] = useState<ReplenishmentItem | null>(null);
 
   const pendingReviewRecords = useMemo(
     () => records.filter((item) => item.reviewPending ?? item.status !== 'success'),
@@ -150,16 +148,9 @@ export default function Workbench() {
           ? item.kind === 'stocktake'
           : item.kind === 'recognition';
 
-      const matchesKeyword =
-        keyword.trim().length === 0 ||
-        item.title.includes(keyword.trim()) ||
-        item.subtitle.includes(keyword.trim()) ||
-        item.metric.includes(keyword.trim()) ||
-        item.tag.includes(keyword.trim());
-
-      return matchesFilter && matchesKeyword;
+      return matchesFilter;
     });
-  }, [filter, keyword, queueItems]);
+  }, [filter, queueItems]);
 
   const urgentCount = useMemo(() => queueItems.filter((item) => item.level === 'critical').length, [queueItems]);
   const stocktakeDiffCount = STOCKTAKE_COMPARISONS.filter((item) => item.status !== 'normal').length;
@@ -208,16 +199,6 @@ export default function Workbench() {
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="relative hidden w-72 md:block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" size={16} />
-            <input
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              type="text"
-              placeholder="搜索物料、批次或异常标签"
-              className="w-full rounded-full bg-surface-container-low py-2 pl-10 pr-4 text-sm text-on-surface outline-none transition-all focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
           <button
             onClick={() => toast.success('已刷新风险队列与盘点状态')}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm shadow-primary/20 transition-opacity hover:opacity-90"
@@ -389,6 +370,24 @@ export default function Workbench() {
                   navigate(`/review?recordId=${encodeURIComponent(item.recordId)}`);
                   return;
                 }
+                if (item.kind === 'warning') {
+                  const lowStock = LOW_STOCK_ALERTS.find((alertItem) => alertItem.id === item.id.replace('warning-', ''));
+                  if (lowStock) {
+                    setReplenishItem({
+                      id: lowStock.id,
+                      name: lowStock.name,
+                      sku: lowStock.sku,
+                      image: lowStock.image,
+                      location: lowStock.location,
+                      remainValue: lowStock.remainValue,
+                      remainUnit: lowStock.remainUnit,
+                      thresholdValue: lowStock.thresholdValue,
+                      thresholdUnit: lowStock.thresholdUnit,
+                      urgent: lowStock.urgent
+                    });
+                    return;
+                  }
+                }
                 toast.success(`已加入处理队列：${item.action}`);
               } }))}
               {visibleQueue.length === 0 && (
@@ -444,38 +443,27 @@ export default function Workbench() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800 p-6 text-white shadow-xl">
-            <div className="mb-5 flex items-center gap-3">
-              <Sparkles className="text-pink-300" size={22} />
-              <div>
-                <h3 className="font-headline text-lg font-bold">智能判断</h3>
-                <p className="text-xs text-white/60">只保留能直接推动动作的建议，不堆重复装饰。</p>
-              </div>
+          <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm">
+            <div className="mb-6">
+              <h3 className="font-headline text-lg font-bold text-on-surface">识别质量</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">核心识别指标，持续监控 AI 运转状态。</p>
             </div>
 
-            <div className="space-y-4">
-              {AI_INSIGHTS.slice(0, 2).map((item) => (
-                <div key={item.title} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-                  <div className="mb-2 flex items-start justify-between gap-3">
-                    <h4 className="text-sm font-bold text-pink-200">{item.title}</h4>
-                    <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-black ${item.badgeColor}`}>
-                      {item.badge}
-                    </span>
-                  </div>
-                  <p className="text-xs leading-6 text-zinc-300">{item.desc}</p>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-1">
+              <MiniMetric title="自动通过" value={`${ANALYTICS_SUMMARY.autoSuccessRate}%`} tone="success" />
+              <MiniMetric title="人工复核" value={`${ANALYTICS_SUMMARY.manualReviewRate}%`} tone="warning" />
+              <MiniMetric title="识别失败" value={`${ANALYTICS_SUMMARY.failedRate}%`} tone="danger" />
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-12">
-        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-7">
+      <section className="mt-8">
+        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm">
           <div className="mb-6 flex items-end justify-between">
             <div>
               <h3 className="font-headline text-xl font-bold text-on-surface">出入库趋势</h3>
-              <p className="mt-1 text-sm text-on-surface-variant">保留一张真正服务判断的主图，不重复展示相同结论。</p>
+              <p className="mt-1 text-sm text-on-surface-variant">全局趋势总览，帮助判断整体消耗与补给的健康度。</p>
             </div>
             <div className="flex items-center gap-4 text-xs font-bold text-on-surface-variant">
               <span className="inline-flex items-center gap-2">
@@ -519,11 +507,13 @@ export default function Workbench() {
             </ResponsiveContainer>
           </div>
         </div>
+      </section>
 
-        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-5">
+      <section className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-12">
+        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-6">
           <div className="mb-6">
             <h3 className="font-headline text-xl font-bold text-on-surface">品类结构</h3>
-            <p className="mt-1 text-sm text-on-surface-variant">这部分帮助判断补货重点，而不是单纯展示图表。</p>
+            <p className="mt-1 text-sm text-on-surface-variant">库存资金分配的核心视图。</p>
           </div>
 
           <div className="relative mx-auto mb-6 h-52 w-52">
@@ -554,14 +544,12 @@ export default function Workbench() {
             ))}
           </div>
         </div>
-      </section>
 
-      <section className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-12">
         <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-6">
           <div className="mb-6 flex items-end justify-between">
             <div>
               <h3 className="font-headline text-xl font-bold text-on-surface">高频消耗</h3>
-              <p className="mt-1 text-sm text-on-surface-variant">只保留补货最有价值的 Top 列表。</p>
+              <p className="mt-1 text-sm text-on-surface-variant">补货最有价值的 Top 列表。</p>
             </div>
             <TrendingUp className="text-primary" size={18} />
           </div>
@@ -580,20 +568,8 @@ export default function Workbench() {
             ))}
           </div>
         </div>
-
-        <div className="rounded-3xl border border-outline-variant bg-surface-lowest p-6 shadow-sm xl:col-span-6">
-          <div className="mb-6">
-            <h3 className="font-headline text-xl font-bold text-on-surface">识别质量</h3>
-            <p className="mt-1 text-sm text-on-surface-variant">分析被收束成几项核心判断，不再拆成独立页面重复出现。</p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <MiniMetric title="自动通过" value={`${ANALYTICS_SUMMARY.autoSuccessRate}%`} tone="success" />
-            <MiniMetric title="人工复核" value={`${ANALYTICS_SUMMARY.manualReviewRate}%`} tone="warning" />
-            <MiniMetric title="识别失败" value={`${ANALYTICS_SUMMARY.failedRate}%`} tone="danger" />
-          </div>
-        </div>
       </section>
+      <ReplenishmentModal item={replenishItem} onClose={() => setReplenishItem(null)} />
     </div>
   );
 }
@@ -674,7 +650,7 @@ function QueueCard({ item, itemKey, onOpen }: { item: QueueItem; itemKey?: strin
         onClick={onOpen}
         className="inline-flex items-center justify-center gap-2 rounded-full bg-surface-lowest px-4 py-2 text-xs font-bold text-primary shadow-sm ring-1 ring-primary/10 transition-colors hover:bg-primary hover:text-white"
       >
-        {item.action}
+        {item.kind === 'warning' ? '立即补货' : item.action}
         <ChevronRight size={14} />
       </button>
     </div>

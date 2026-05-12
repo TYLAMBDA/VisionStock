@@ -83,7 +83,7 @@ export default function Alerts() {
             pulse 
           />
           <SummaryCard 
-            title="识别异常件" 
+            title="识别异常项" 
             value="08" 
             unit="次" 
             badge="视觉识别" 

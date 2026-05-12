@@ -55,7 +55,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <NavItem to="/recognition" icon={<Scan size={20} />} label="实时识别" active={location.pathname === '/recognition'} />
           <NavItem to="/inventory" icon={<Package size={20} />} label="物料库" active={location.pathname === '/inventory'} />
           <NavItem to="/inbound" icon={<LogIn size={20} />} label="入库管理" active={location.pathname === '/inbound'} />
-          <NavItem to="/outbound" icon={<LogOut size={20} />} label="出库管理" active={location.pathname === '/outbound'} />
+          <NavItem to="/outbound" icon={<LogOut size={20} />} label="出库管理" active={location.pathname === '/outbound' || location.pathname === '/outbound/history'} />
           <NavItem to="/workbench" icon={<Activity size={20} />} label="库存智枢" active={workbenchActive} />
           <NavItem to="/history" icon={<History size={20} />} label="识别记录" active={location.pathname === '/history'} />
           <NavItem to="/settings" icon={<Settings size={20} />} label="系统设置" active={location.pathname === '/settings'} />

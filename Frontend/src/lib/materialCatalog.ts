@@ -44,15 +44,44 @@ function buildDescription(name: string, category: MaterialCategory): string {
   return `${name} 常用于包装、连接、点缀和成品收纳，是工作台高频消耗型辅材。`;
 }
 
-function buildStock(index: number, category: MaterialCategory): { value: number; unit: string; status: StockStatus } {
+export const UNIT_MAP: Record<string, string> = {
+  '不织布': '包',
+  '冰条线': '个',
+  '卡头平口袋': '套',
+  '带线器': '个',
+  '扭扭棒': '把',
+  '扭扭棒直板夹': '把',
+  '拼豆板': '张',
+  '拼豆熨烫布': '张',
+  '拼豆熨烫机': '台',
+  '拼豆盘': '个',
+  '拼豆豆子': '颗',
+  '拼豆针': '支',
+  '棒针': '根',
+  '热熔枪': '把',
+  '牛奶棉': '坨',
+  '石膏花芯': '捆',
+  '立豆盘': '个',
+  '翘头剪刀': '把',
+  '背胶磁铁': '个',
+  '花艺杆': '根',
+  '花艺胶带': '卷',
+  '记号扣': '个',
+  '边夹': '个',
+  '透色星星挂件': '个',
+  '钩针': '支'
+};
+
+function buildStock(index: number, category: MaterialCategory, name: string): { value: number; unit: string; status: StockStatus } {
   const statusMod = index % 6;
   const status: StockStatus = statusMod === 0 ? '需补货' : statusMod <= 2 ? '低库存' : '充足';
+  const unit = UNIT_MAP[name] || '个';
 
-  if (category === '毛线') return { value: 40 + ((index * 11) % 160), unit: 'g', status };
-  if (category === '拼豆') return { value: 200 + ((index * 97) % 1500), unit: '颗', status };
-  if (category === '花艺') return { value: 12 + ((index * 3) % 80), unit: '卷', status };
-  if (category === '工具') return { value: 2 + ((index * 2) % 25), unit: '件', status };
-  return { value: 20 + ((index * 5) % 200), unit: '包', status };
+  if (category === '毛线') return { value: 40 + ((index * 11) % 160), unit, status };
+  if (category === '拼豆') return { value: 200 + ((index * 97) % 1500), unit, status };
+  if (category === '花艺') return { value: 12 + ((index * 3) % 80), unit, status };
+  if (category === '工具') return { value: 2 + ((index * 2) % 25), unit, status };
+  return { value: 20 + ((index * 5) % 200), unit, status };
 }
 
 function buildSpec(category: MaterialCategory): { materialSpec: string; weightSpec: string } {
@@ -69,7 +98,7 @@ function buildLocation(index: number) {
 
 export const MATERIAL_CATALOG: MaterialCatalogItem[] = MATERIAL_NAMES.map((name, index) => {
   const category = inferCategory(name);
-  const stock = buildStock(index, category);
+  const stock = buildStock(index, category, name);
   const spec = buildSpec(category);
 
   return {

@@ -28,7 +28,9 @@ export default function History() {
     const text = keyword.trim().toLowerCase();
     if (!text) return records;
     return records.filter((item) =>
-      [item.name, item.sku, item.batch, item.time].some((v) => v.toLowerCase().includes(text))
+      [item.name, item.sku, item.batch, item.time, item.operator, item.status]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(text))
     );
   }, [keyword, records]);
 
@@ -122,7 +124,7 @@ export default function History() {
           <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">平均识别耗时</p>
           <div className="flex items-end gap-3">
             <span className="text-3xl font-headline font-extrabold text-on-surface">{summary.avgSeconds}s</span>
-            <span className="text-sm font-medium text-on-surface-variant/70 mb-1">/ 件</span>
+            <span className="text-sm font-medium text-on-surface-variant/70 mb-1">/ 次</span>
           </div>
         </div>
       </div>

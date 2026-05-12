@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -64,6 +64,9 @@ interface RecognitionLiveResponse {
 export default function Recognition() {
   const { materials, refreshData, recognitionLive, updateRecognitionLive } = useData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -73,6 +76,52 @@ export default function Recognition() {
   const [timelineItems, setTimelineItems] = useState<TimelineEntry[]>(recognitionLive?.timelineItems || []);
   const [isFallbackModel, setIsFallbackModel] = useState(Boolean(recognitionLive?.fallback));
   const [exitingRecordId, setExitingRecordId] = useState<string | null>(null);
+  const [keyword, setKeyword] = useState('');
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraDeviceIndex, setCameraDeviceIndex] = useState(0);
+
+  const filteredRecognitionPool = useMemo(() => {
+    const text = keyword.trim().toLowerCase();
+    if (!text) return recognitionPool;
+    return recognitionPool.filter((item) =>
+      [item.name, item.sku, item.quantity, item.confidence]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(text))
+    );
+  }, [keyword, recognitionPool]);
+
+  const filteredTimelineItems = useMemo(() => {
+    const text = keyword.trim().toLowerCase();
+    if (!text) return timelineItems;
+    return timelineItems.filter((item) =>
+      [item.name, item.quantity, item.time]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(text))
+    );
+  }, [keyword, timelineItems]);
+
+  useEffect(() => {
+    return () => {
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  const clearRecognitionResults = () => {
+    setDetectionBoxes([]);
+    setRecognitionPool([]);
+    setTimelineItems([]);
+    setExitingRecordId(null);
+    updateRecognitionLive({
+      detectionBoxes: [],
+      recognitionPool: [],
+      timelineItems: []
+    });
+  };
+
+  const clearDetectionBoxes = () => {
+    setDetectionBoxes([]);
+    updateRecognitionLive({ detectionBoxes: [] });
+  };
 
   const applyLiveState = (payload: RecognitionLiveResponse, overrideSourceImage?: string) => {
     const nextState = {
@@ -90,14 +139,15 @@ export default function Recognition() {
     updateRecognitionLive(nextState);
   };
 
-  const runRecognition = async (options?: { materialId?: string; sourceUri?: string; previewImage?: string }) => {
+  const runRecognition = async (options?: { materialId?: string; sourceUri?: string; previewImage?: string; sourceImageData?: string }) => {
     const material = materials[Math.floor(Math.random() * Math.max(materials.length, 1))] || materials[0];
     setIsRunning(true);
     try {
       const res = await api.post('/recognition/run', {
         scenario: 'recognition',
-        material_id: options?.sourceUri ? undefined : options?.materialId || material?.id,
+        material_id: options?.sourceUri || options?.sourceImageData ? undefined : options?.materialId || material?.id,
         source_uri: options?.sourceUri,
+        source_image_data: options?.sourceImageData,
         operator: 'admin'
       });
       applyLiveState(res, options?.previewImage);
@@ -110,7 +160,98 @@ export default function Recognition() {
     }
   };
 
+  const startCamera = async (switchDevice = false) => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error('当前浏览器不支持本地摄像头访问');
+      return;
+    }
+
+    const previousStream = cameraStreamRef.current;
+    const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    const cameras = devices.filter((device) => device.kind === 'videoinput');
+    const nextIndex = switchDevice && cameras.length > 0 ? (cameraDeviceIndex + 1) % cameras.length : cameraDeviceIndex;
+    const nextDevice = cameras[nextIndex];
+    const constraints: MediaStreamConstraints[] = [
+      nextDevice?.deviceId ? { video: { deviceId: { ideal: nextDevice.deviceId } }, audio: false } : { video: true, audio: false },
+      { video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+      { video: true, audio: false }
+    ];
+
+    let stream: MediaStream | null = null;
+    let lastError: unknown = null;
+    for (const constraint of constraints) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraint);
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    if (!stream) {
+      setIsCameraActive(false);
+      throw lastError instanceof Error ? lastError : new Error('Could not start video source');
+    }
+
+    previousStream?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = stream;
+    setCameraDeviceIndex(nextIndex);
+    setIsCameraActive(true);
+    clearDetectionBoxes();
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+      videoRef.current.muted = true;
+      await videoRef.current.play();
+    }
+
+    toast.success(switchDevice ? '已切换到本地摄像头' : '已连接本地摄像头');
+  };
+
+  const captureCameraFrame = async (recognize: boolean) => {
+    if (!isCameraActive || !videoRef.current) {
+      toast.info('请先连接本地摄像头');
+      try {
+        await startCamera(false);
+      } catch (error: any) {
+        toast.error('无法连接本地摄像头: ' + (error?.message || '请检查浏览器权限'));
+      }
+      return;
+    }
+
+    const video = videoRef.current;
+    if (!video.videoWidth || !video.videoHeight) {
+      toast.error('摄像头画面尚未就绪');
+      return;
+    }
+
+    const canvas = canvasRef.current || document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      toast.error('截图失败：无法读取画面');
+      return;
+    }
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const frame = canvas.toDataURL('image/jpeg', 0.92);
+    clearRecognitionResults();
+    setSourceImage(frame);
+    updateRecognitionLive({ sourceImage: frame });
+
+    if (recognize) {
+      await runRecognition({ sourceImageData: frame, previewImage: frame });
+    } else {
+      toast.success('截图已保存到当前识别画面');
+    }
+  };
+
   const handleStartRecognition = async () => {
+    if (isCameraActive) {
+      await captureCameraFrame(true);
+      return;
+    }
     await runRecognition();
   };
 
@@ -118,10 +259,35 @@ export default function Recognition() {
     const file = event.target.files?.[0];
     if (!file) return;
     const previewImage = URL.createObjectURL(file);
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setIsCameraActive(false);
     setSourceImage(previewImage);
     updateRecognitionLive({ sourceImage: previewImage });
     await runRecognition({ sourceUri: `upload://${file.name}`, previewImage });
     event.target.value = '';
+  };
+
+  const handleSwitchCamera = async () => {
+    try {
+      await startCamera(isCameraActive);
+    } catch (error: any) {
+      toast.error('无法连接本地摄像头: ' + (error?.message || '请检查浏览器权限'));
+    }
+  };
+
+  const handleScreenshot = async () => {
+    await captureCameraFrame(true);
+  };
+
+  const handlePause = () => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    toast.success('识别任务已暂停');
   };
 
   const handleQuickInbound = async (item: RecognitionItem) => {
@@ -150,7 +316,7 @@ export default function Recognition() {
       }
 
       await refreshData();
-      toast.success(`已将 ${item.quantity} 件 ${item.name} 入库`);
+      toast.success(`已将 ${item.quantity} ${item.unit} ${item.name} 入库`);
     } catch (error: any) {
       toast.error('入库失败: ' + error.message);
     }
@@ -174,6 +340,8 @@ export default function Recognition() {
           <div className="relative group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" size={16} />
             <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
               type="text"
               placeholder="搜索识别物料或批次"
               className="w-64 rounded-full bg-surface-container-low py-2 pl-10 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant/50 transition-all focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -199,6 +367,7 @@ export default function Recognition() {
           className="hidden"
           onChange={handleSelectImage}
         />
+        <canvas ref={canvasRef} className="hidden" />
         <div className="flex h-full flex-col gap-6 lg:flex-row">
           <div className="flex flex-1 flex-col space-y-4">
             <div className="relative min-h-[400px] flex-1 overflow-hidden rounded-2xl bg-zinc-900 shadow-lg">
@@ -212,7 +381,18 @@ export default function Recognition() {
               </div>
 
               <div className="absolute inset-0 h-full w-full bg-[#3b4142]">
-                <img alt="Craft materials" className="h-full w-full object-cover opacity-60" src={sourceImage} />
+                <img
+                  alt="Craft materials"
+                  className={`h-full w-full object-cover transition-opacity ${isCameraActive ? 'opacity-0' : 'opacity-60'}`}
+                  src={sourceImage}
+                />
+                <video
+                  ref={videoRef}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity ${isCameraActive ? 'opacity-80' : 'opacity-0'}`}
+                  muted
+                  playsInline
+                  autoPlay
+                />
                 <div className="pointer-events-none absolute inset-0 p-8">
                   {detectionBoxes.map((box, index) => (
                     <div
@@ -259,7 +439,7 @@ export default function Recognition() {
                     <span className="font-bold">选择图片</span>
                   </button>
                   <button
-                    onClick={() => toast.success('识别任务已暂停')}
+                    onClick={handlePause}
                     className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-6 py-2 text-on-surface transition-colors hover:bg-surface-container-low"
                   >
                     <Pause size={16} className="mr-2" fill="currentColor" />
@@ -268,14 +448,16 @@ export default function Recognition() {
                 </div>
                 <div className="flex space-x-3">
                   <button
-                    onClick={() => toast.success('截图已保存')}
+                    onClick={handleScreenshot}
+                    disabled={isRunning}
                     className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-4 py-2 text-on-surface transition-colors hover:bg-surface-container-low"
                   >
                     <Camera size={16} className="mr-2" />
                     <span className="font-bold">截图</span>
                   </button>
                   <button
-                    onClick={() => toast.success('摄像头已切换')}
+                    onClick={handleSwitchCamera}
+                    disabled={isRunning}
                     className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-4 py-2 text-on-surface transition-colors hover:bg-surface-container-low"
                   >
                     <SwitchCamera size={16} className="mr-2" />
@@ -299,7 +481,7 @@ export default function Recognition() {
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
               <AnimatePresence initial={false}>
-                {recognitionPool.map((item) => (
+                {filteredRecognitionPool.map((item) => (
                   <motion.div
                     key={item.recordId || item.sku}
                     layout
@@ -326,9 +508,9 @@ export default function Recognition() {
                   </motion.div>
                 ))}
               </AnimatePresence>
-              {recognitionPool.length === 0 && (
+              {filteredRecognitionPool.length === 0 && (
                 <div className="rounded-xl border border-dashed border-outline-variant/20 bg-surface-container-lowest p-5 text-sm text-on-surface-variant">
-                  暂无识别结果，点击“开始识别”后会同步到结果池。
+                  {keyword.trim() ? '没有匹配的识别结果' : '暂无识别结果，点击开始识别后会同步到结果池。'}
                 </div>
               )}
             </div>
@@ -342,7 +524,7 @@ export default function Recognition() {
               <div className="absolute left-0 top-0 h-full w-[60%] rounded-full bg-primary" />
             </div>
             <div className="relative flex items-start justify-between">
-              {timelineItems.map((item, index) => (
+              {filteredTimelineItems.map((item, index) => (
                 <TimelineItem
                   key={`${item.name}-${item.time}-${index}`}
                   time={item.time}

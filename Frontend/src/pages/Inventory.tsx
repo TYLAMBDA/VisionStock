@@ -4,7 +4,8 @@ import { toast } from 'sonner';
 import { openNotifications } from '../lib/events';
 import { ThemeToggle } from '../components/ThemeToggle';
 import MaterialDetailDrawer from '../components/MaterialDetailDrawer';
-import { MaterialCatalogItem } from '../lib/materialCatalog';
+import ReplenishmentModal, { type ReplenishmentItem } from '../components/ReplenishmentModal';
+import { MaterialCatalogItem, UNIT_MAP } from '../lib/materialCatalog';
 import { useData } from '../lib/DataContext';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -25,6 +26,7 @@ export default function Inventory() {
   const [editMaterial, setEditMaterial] = useState<any>(null);
   const [keyword, setKeyword] = useState('');
   const [detailMaterial, setDetailMaterial] = useState<MaterialCatalogItem | null>(null);
+  const [replenishItem, setReplenishItem] = useState<ReplenishmentItem | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 30;
 
@@ -214,7 +216,24 @@ export default function Inventory() {
         material={detailMaterial}
         onClose={() => setDetailMaterial(null)}
         onEdit={() => setEditMaterial(detailMaterial)}
+        onReplenish={(material) => {
+          setDetailMaterial(null);
+          setReplenishItem({
+            id: material.id,
+            name: material.name,
+            sku: material.sku,
+            image: material.image,
+            location: material.location,
+            remainValue: material.stockValue,
+            remainUnit: material.stockUnit,
+            thresholdValue: Math.ceil(Number(material.stockValue || 0) * 1.8),
+            thresholdUnit: material.stockUnit,
+            supplier: material.supplier,
+            urgent: String(material.stockStatus).includes('补') || String(material.stockStatus).includes('闇')
+          });
+        }}
       />
+      <ReplenishmentModal item={replenishItem} onClose={() => setReplenishItem(null)} />
     </>
   );
 }
@@ -483,7 +502,7 @@ function AddMaterialModal({ isOpen, onClose, onAdd, initialData, isEdit }: { isO
                       colorHex: '#ffffff',
                       note: formData.desc,
                       stockValue: Number(formData.stock) || 0,
-                      stockUnit: initialData ? initialData.stockUnit : '个',
+                      stockUnit: initialData ? initialData.stockUnit : (UNIT_MAP[formData.name as keyof typeof UNIT_MAP] || '个'),
                       image: imageUrl || initialData?.image,
                       description: formData.desc,
                       materialSpec: formData.materialSpec || '无说明',

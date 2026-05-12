@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import base64
+import binascii
 from dataclasses import asdict
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
+import tempfile
 from typing import Any, Literal
 from uuid import uuid4
 from urllib.parse import quote, unquote
@@ -26,6 +29,25 @@ def _utc_now() -> datetime:
 
 def _fmt_ts(ts: datetime) -> str:
     return ts.strftime('%Y-%m-%d %H:%M:%S')
+
+
+def _save_snapshot_data_url(data_url: str) -> str | None:
+    if not data_url.startswith('data:image/'):
+        return None
+    try:
+        header, encoded = data_url.split(',', 1)
+        ext = 'jpg'
+        if 'png' in header:
+            ext = 'png'
+        elif 'webp' in header:
+            ext = 'webp'
+        snapshot_dir = Path(tempfile.gettempdir()) / 'visionstock-camera'
+        snapshot_dir.mkdir(parents=True, exist_ok=True)
+        snapshot_path = snapshot_dir / f'camera-{uuid4().hex}.{ext}'
+        snapshot_path.write_bytes(base64.b64decode(encoded, validate=True))
+        return str(snapshot_path)
+    except (ValueError, binascii.Error, OSError):
+        return None
 
 
 def _image(name: str) -> str:
@@ -97,16 +119,46 @@ def _build_description(name: str, category: str) -> str:
     return f'{name} 常用于包装、连接、点缀和成品收纳，是工作台高频消耗型辅材。'
 
 
-def _build_stock(index: int, category: str) -> tuple[int, str]:
+UNIT_MAP: dict[str, str] = {
+    '不织布': '包',
+    '冰条线': '个',
+    '卡头平口袋': '套',
+    '带线器': '个',
+    '扭扭棒': '把',
+    '扭扭棒直板夹': '把',
+    '拼豆板': '张',
+    '拼豆熨烫布': '张',
+    '拼豆熨烫机': '台',
+    '拼豆盘': '个',
+    '拼豆豆子': '颗',
+    '拼豆针': '支',
+    '棒针': '根',
+    '热熔枪': '把',
+    '牛奶棉': '坨',
+    '石膏花芯': '捆',
+    '立豆盘': '个',
+    '翘头剪刀': '把',
+    '背胶磁铁': '个',
+    '花艺杆': '根',
+    '花艺胶带': '卷',
+    '记号扣': '个',
+    '边夹': '个',
+    '透色星星挂件': '个',
+    '钩针': '支',
+}
+
+
+def _build_stock(index: int, category: str, name: str) -> tuple[int, str]:
+    unit = UNIT_MAP.get(name, '个')
     if category == '毛线':
-        return 40 + ((index * 11) % 160), 'g'
+        return 40 + ((index * 11) % 160), unit
     if category == '拼豆':
-        return 200 + ((index * 97) % 1500), '颗'
+        return 200 + ((index * 97) % 1500), unit
     if category == '花艺':
-        return 12 + ((index * 3) % 80), '卷'
+        return 12 + ((index * 3) % 80), unit
     if category == '工具':
-        return 2 + ((index * 2) % 25), '件'
-    return 20 + ((index * 5) % 200), '包'
+        return 2 + ((index * 2) % 25), unit
+    return 20 + ((index * 5) % 200), unit
 
 
 def _build_spec(category: str) -> tuple[str, str]:
@@ -127,7 +179,7 @@ def _build_location(index: int) -> str:
 
 def _new_material(index: int, name: str) -> dict[str, Any]:
     category = _infer_category(name)
-    stock_value, stock_unit = _build_stock(index, category)
+    stock_value, stock_unit = _build_stock(index, category, name)
     material_spec, weight_spec = _build_spec(category)
     return {
         'id': f'mtr-{str(index + 1).zfill(4)}',
@@ -458,6 +510,25 @@ def _record_txn(operation: Literal['inbound', 'outbound', 'stocktake_adjust'], i
     return txn
 
 
+def _outbound_history_rows() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for txn in STATE['inventory_transactions']:
+        if txn.get('operation') != 'outbound':
+            continue
+        items = deepcopy(txn.get('items', []))
+        total_quantity = sum(abs(int(item.get('delta') or item.get('quantity') or 0)) for item in items)
+        rows.append(
+            {
+                **deepcopy(txn),
+                'item_count': len(items),
+                'total_quantity': total_quantity,
+                'summary': '、'.join(str(item.get('name') or item.get('sku') or item.get('material_id')) for item in items[:3]),
+            }
+        )
+    rows.sort(key=lambda row: row.get('time', ''), reverse=True)
+    return rows
+
+
 class InboundItem(BaseModel):
     material_id: str
     quantity: int = Field(gt=0)
@@ -505,6 +576,7 @@ class FrontendRecognitionRunRequest(BaseModel):
     scenario: Literal['recognition', 'inbound'] = 'recognition'
     material_id: str | None = None
     source_uri: str | None = None
+    source_image_data: str | None = None
     operator: str = 'frontend'
 
 
@@ -677,9 +749,10 @@ async def frontend_outbound(request: Request, payload: OutboundRequest):
             if mat:
                 actual = min(i['quantity'], mat['stockValue'])
                 mat['stockValue'] -= actual
-                changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': -actual, 'new_stock': mat['stockValue']})
+                changed.append({'material_id': mat['id'], 'name': mat['name'], 'sku': mat['sku'], 'category': mat['category'], 'image': mat['image'], 'unit': mat['stockUnit'], 'quantity': actual, 'delta': -actual, 'new_stock': mat['stockValue']})
         _refresh_alerts()
-        return ok(request, {'reason': payload.reason, 'updated': changed, 'transaction': res})
+        txn = _record_txn('outbound', changed, payload.operator)
+        return ok(request, {'reason': payload.reason, 'updated': changed, 'transaction': txn, 'backend_operation': res})
     else:
         changed: list[dict[str, Any]] = []
         for item in payload.items:
@@ -688,10 +761,46 @@ async def frontend_outbound(request: Request, payload: OutboundRequest):
                 continue
             actual = min(item.quantity, mat['stockValue'])
             mat['stockValue'] -= actual
-            changed.append({'material_id': mat['id'], 'sku': mat['sku'], 'delta': -actual, 'new_stock': mat['stockValue']})
+            changed.append({'material_id': mat['id'], 'name': mat['name'], 'sku': mat['sku'], 'category': mat['category'], 'image': mat['image'], 'unit': mat['stockUnit'], 'quantity': actual, 'delta': -actual, 'new_stock': mat['stockValue']})
         _refresh_alerts()
         txn = _record_txn('outbound', changed, payload.operator)
         return ok(request, {'reason': payload.reason, 'updated': changed, 'transaction': txn})
+
+
+@router.get('/outbound/history')
+async def frontend_outbound_history(
+    request: Request,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    keyword: str | None = None,
+):
+    rows = _outbound_history_rows()
+    if keyword:
+        text = keyword.lower()
+        rows = [
+            row
+            for row in rows
+            if text in str(row.get('id', '')).lower()
+            or text in str(row.get('operator', '')).lower()
+            or any(text in str(item.get('name') or item.get('sku') or '').lower() for item in row.get('items', []))
+        ]
+    total = len(rows)
+    start = (page - 1) * page_size
+    return ok(
+        request,
+        {
+            'summary': {
+                'order_count': total,
+                'item_count': sum(row.get('item_count', 0) for row in rows),
+                'total_quantity': sum(row.get('total_quantity', 0) for row in rows),
+            },
+            'page': page,
+            'page_size': page_size,
+            'total': total,
+            'items': rows[start : start + page_size],
+            'has_next': page * page_size < total,
+        },
+    )
 
 
 @router.get('/alerts')
@@ -812,7 +921,8 @@ async def frontend_recognition_run(request: Request, payload: FrontendRecognitio
     _seed_records()
     service = get_service()
     material = _find_material(payload.material_id, payload.source_uri) or STATE['materials'][0]
-    source_uri = payload.source_uri or _resolve_material_source(material)
+    snapshot_path = _save_snapshot_data_url(payload.source_image_data) if payload.source_image_data else None
+    source_uri = snapshot_path or payload.source_uri or _resolve_material_source(material)
     task = RecognitionTask(
         id=f'live-{uuid4().hex[:8]}',
         source_uri=source_uri,
