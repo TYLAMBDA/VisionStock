@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bell,
@@ -57,6 +57,7 @@ function defaultUnit(item: MaterialCatalogItem) {
 
 export default function Inbound() {
   const { materials: materialCatalog, refreshData } = useData();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [step, setStep] = useState(1);
   const [filter, setFilter] = useState<MaterialFilter>('全部');
   const [selectedMaterialId, setSelectedMaterialId] = useState(materialCatalog[0]?.id ?? '');
@@ -67,6 +68,7 @@ export default function Inbound() {
   const [batchCode, setBatchCode] = useState(createBatchCode());
   const [note, setNote] = useState('');
   const [recognitionHint, setRecognitionHint] = useState<{ name: string; confidence: string; quantity: string; fallback?: boolean } | null>(null);
+  const [uploadedPreview, setUploadedPreview] = useState<string | null>(null);
 
   const selectedMaterial = useMemo(
     () => materialCatalog.find((item) => item.id === selectedMaterialId) ?? materialCatalog[0],
@@ -86,7 +88,7 @@ export default function Inbound() {
     setUnit(defaultUnit(selectedMaterial));
   }, [selectedMaterial]);
 
-  const handleRecognize = async () => {
+  const handleRecognize = async (sourceUri?: string) => {
     const target = selectedMaterial || filteredMaterials[0] || materialCatalog[0];
     if (!target) {
       toast.error('暂无可识别物料');
@@ -98,7 +100,8 @@ export default function Inbound() {
     try {
       const res = await api.post('/recognition/run', {
         scenario: 'inbound',
-        material_id: target.id,
+        material_id: sourceUri ? undefined : target.id,
+        source_uri: sourceUri,
         operator: OPERATOR.name
       });
       const first = res.recognitionPool?.[0];
@@ -121,6 +124,15 @@ export default function Inbound() {
     } finally {
       setIsRecognizing(false);
     }
+  };
+
+  const handleUploadAndRecognize = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const preview = URL.createObjectURL(file);
+    setUploadedPreview(preview);
+    await handleRecognize(`upload://${file.name}`);
+    event.target.value = '';
   };
 
   const handleSubmitInbound = async () => {
@@ -155,12 +167,20 @@ export default function Inbound() {
     setQuantity('0.00');
     setNote('');
     setRecognitionHint(null);
+    setUploadedPreview(null);
     setBatchCode(createBatchCode());
     toast.info('本次录入已重置');
   };
 
   return (
     <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleUploadAndRecognize}
+      />
       <header className="sticky top-0 z-40 flex w-full items-center justify-between border-b border-outline-variant/20 bg-surface-lowest/85 px-8 py-4 backdrop-blur-md">
         <div className="flex items-center gap-4">
           <h2 className="font-headline text-2xl font-extrabold text-primary">入库管理</h2>
@@ -211,7 +231,7 @@ export default function Inbound() {
               </div>
               <div className="relative overflow-hidden rounded-2xl bg-zinc-900">
                 <img
-                  src={selectedMaterial?.image}
+                  src={uploadedPreview || selectedMaterial?.image}
                   alt={selectedMaterial?.name}
                   className={`aspect-square w-full object-cover transition-all duration-700 ${isRecognizing ? 'scale-105 blur-[1px]' : 'opacity-65'}`}
                 />
@@ -229,13 +249,14 @@ export default function Inbound() {
               </div>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <button
-                  onClick={() => toast.info('上传识别能力待接入')}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-container-low py-3 text-sm font-bold text-on-surface hover:bg-surface-container"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isRecognizing}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-container-low py-3 text-sm font-bold text-on-surface hover:bg-surface-container disabled:opacity-60"
                 >
                   <Upload size={16} /> 上传照片
                 </button>
                 <button
-                  onClick={handleRecognize}
+                  onClick={() => handleRecognize()}
                   disabled={isRecognizing}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary-container py-3 text-sm font-bold text-on-primary shadow-md shadow-primary/25 disabled:opacity-60"
                 >

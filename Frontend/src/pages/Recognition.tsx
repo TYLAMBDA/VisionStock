@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Search,
   SwitchCamera,
+  Upload,
   X
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -61,48 +62,45 @@ interface RecognitionLiveResponse {
 }
 
 export default function Recognition() {
-  const { materials, refreshData } = useData();
+  const { materials, refreshData, recognitionLive, updateRecognitionLive } = useData();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const [sourceImage, setSourceImage] = useState(materials[0]?.image || materialImage('拼豆豆子'));
-  const [detectionBoxes, setDetectionBoxes] = useState<DetectionBox[]>([]);
-  const [recognitionPool, setRecognitionPool] = useState<RecognitionItem[]>([]);
-  const [timelineItems, setTimelineItems] = useState<TimelineEntry[]>([]);
-  const [isFallbackModel, setIsFallbackModel] = useState(false);
+  const [sourceImage, setSourceImage] = useState(recognitionLive?.sourceImage || `/materials/${encodeURIComponent('棒针')}.jpg`);
+  const [detectionBoxes, setDetectionBoxes] = useState<DetectionBox[]>(recognitionLive?.detectionBoxes || []);
+  const [recognitionPool, setRecognitionPool] = useState<RecognitionItem[]>(recognitionLive?.recognitionPool || []);
+  const [timelineItems, setTimelineItems] = useState<TimelineEntry[]>(recognitionLive?.timelineItems || []);
+  const [isFallbackModel, setIsFallbackModel] = useState(Boolean(recognitionLive?.fallback));
   const [exitingRecordId, setExitingRecordId] = useState<string | null>(null);
 
-  const applyLiveState = (payload: RecognitionLiveResponse) => {
-    setSourceImage(payload.sourceImage || materials[0]?.image || materialImage('拼豆豆子'));
-    setDetectionBoxes(payload.detectionBoxes || []);
-    setRecognitionPool(payload.recognitionPool || []);
-    setTimelineItems(payload.timelineItems || []);
-    setIsFallbackModel(Boolean(payload.fallback));
+  const applyLiveState = (payload: RecognitionLiveResponse, overrideSourceImage?: string) => {
+    const nextState = {
+      sourceImage: overrideSourceImage || payload.sourceImage || sourceImage || `/materials/${encodeURIComponent('棒针')}.jpg`,
+      detectionBoxes: payload.detectionBoxes || [],
+      recognitionPool: payload.recognitionPool || [],
+      timelineItems: payload.timelineItems || [],
+      fallback: Boolean(payload.fallback),
+    };
+    setSourceImage(nextState.sourceImage);
+    setDetectionBoxes(nextState.detectionBoxes);
+    setRecognitionPool(nextState.recognitionPool);
+    setTimelineItems(nextState.timelineItems);
+    setIsFallbackModel(nextState.fallback);
+    updateRecognitionLive(nextState);
   };
 
-  const loadLiveState = async () => {
-    try {
-      const res = await api.get('/recognition/live');
-      applyLiveState(res);
-    } catch (error: any) {
-      toast.error('识别状态加载失败: ' + error.message);
-    }
-  };
-
-  useEffect(() => {
-    loadLiveState();
-  }, []);
-
-  const handleStartRecognition = async () => {
+  const runRecognition = async (options?: { materialId?: string; sourceUri?: string; previewImage?: string }) => {
     const material = materials[Math.floor(Math.random() * Math.max(materials.length, 1))] || materials[0];
     setIsRunning(true);
     try {
       const res = await api.post('/recognition/run', {
         scenario: 'recognition',
-        material_id: material?.id,
+        material_id: options?.sourceUri ? undefined : options?.materialId || material?.id,
+        source_uri: options?.sourceUri,
         operator: 'admin'
       });
-      applyLiveState(res);
+      applyLiveState(res, options?.previewImage);
       await refreshData();
       toast.success(res.fallback ? '识别已刷新，当前为兼容回退结果' : '识别完成，结果池与时间线已更新');
     } catch (error: any) {
@@ -110,6 +108,20 @@ export default function Recognition() {
     } finally {
       setIsRunning(false);
     }
+  };
+
+  const handleStartRecognition = async () => {
+    await runRecognition();
+  };
+
+  const handleSelectImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const previewImage = URL.createObjectURL(file);
+    setSourceImage(previewImage);
+    updateRecognitionLive({ sourceImage: previewImage });
+    await runRecognition({ sourceUri: `upload://${file.name}`, previewImage });
+    event.target.value = '';
   };
 
   const handleQuickInbound = async (item: RecognitionItem) => {
@@ -180,6 +192,13 @@ export default function Recognition() {
       </header>
 
       <div className="flex flex-1 flex-col space-y-6 overflow-auto p-6">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleSelectImage}
+        />
         <div className="flex h-full flex-col gap-6 lg:flex-row">
           <div className="flex flex-1 flex-col space-y-4">
             <div className="relative min-h-[400px] flex-1 overflow-hidden rounded-2xl bg-zinc-900 shadow-lg">
@@ -230,6 +249,14 @@ export default function Recognition() {
                   >
                     {isRunning ? <RefreshCw size={16} className="mr-2 animate-spin" /> : <Play size={16} className="mr-2" fill="currentColor" />}
                     <span className="font-bold">{isRunning ? '识别中...' : '开始识别'}</span>
+                  </button>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isRunning}
+                    className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-lowest px-6 py-2 text-on-surface transition-colors hover:bg-surface-container-low disabled:opacity-60"
+                  >
+                    <Upload size={16} className="mr-2" />
+                    <span className="font-bold">选择图片</span>
                   </button>
                   <button
                     onClick={() => toast.success('识别任务已暂停')}
