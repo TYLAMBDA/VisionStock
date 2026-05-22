@@ -40,6 +40,7 @@ interface RecognitionItem {
   name: string;
   sku: string;
   quantity: string;
+  unit?: string;
   confidence: string;
   color: string;
   image?: string;
@@ -258,13 +259,18 @@ export default function Recognition() {
   const handleSelectImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const previewImage = URL.createObjectURL(file);
+    const previewImage = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error || new Error('Failed to read image file'));
+      reader.readAsDataURL(file);
+    });
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
     cameraStreamRef.current = null;
     setIsCameraActive(false);
     setSourceImage(previewImage);
     updateRecognitionLive({ sourceImage: previewImage });
-    await runRecognition({ sourceUri: `upload://${file.name}`, previewImage });
+    await runRecognition({ sourceImageData: previewImage, previewImage });
     event.target.value = '';
   };
 

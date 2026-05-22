@@ -948,7 +948,7 @@ async def frontend_recognition_run(request: Request, payload: FrontendRecognitio
         provider_payload = {'status': 'completed', 'results': []}
 
     normalized_items = await service.recognition_adapter.normalize(task, provider_payload)
-    if not normalized_items and material:
+    if not normalized_items and material and provider_payload.get('model_name') != 'ultralytics-yolo':
         provider_payload = {
             'status': 'completed',
             'model_name': provider_payload.get('model_name', 'yolo-fallback'),

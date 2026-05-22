@@ -8,6 +8,8 @@ from app.infrastructure.recognition.mock_yolo import MockYoloRecognitionAdapter
 from app.infrastructure.recognition.yolo_runtime import LocalYoloRecognitionAdapter
 from app.infrastructure.repositories.in_memory import InMemoryStores
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 stores = InMemoryStores()
 stores.products['SKU-APPLE-001'] = Product(
     id='SKU-APPLE-001',
@@ -28,7 +30,7 @@ stores.products['SKU-MILK-002'] = Product(
 def _build_recognition_adapter():
     if settings.yolo_provider == 'mock':
         return MockYoloRecognitionAdapter()
-    return LocalYoloRecognitionAdapter(model_root=Path.cwd() / 'Yolo')
+    return LocalYoloRecognitionAdapter(model_root=PROJECT_ROOT / 'Yolo')
 
 
 service = RecognitionWorkflowService(stores=stores, recognition_adapter=_build_recognition_adapter())

@@ -100,7 +100,7 @@ class LocalYoloRecognitionAdapter(RecognitionProviderAdapter):
 
     def _predict(self, source_ref: str) -> dict:
         yolo_result = self._run_ultralytics(source_ref)
-        if yolo_result and yolo_result.get('results'):
+        if yolo_result is not None:
             return yolo_result
         return self._fallback_from_source(source_ref)
 

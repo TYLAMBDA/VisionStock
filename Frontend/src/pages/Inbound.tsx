@@ -91,7 +91,7 @@ export default function Inbound() {
     setUnit(selectedMaterial.stockUnit);
   }, [selectedMaterial]);
 
-  const handleRecognize = async (sourceUri?: string) => {
+  const handleRecognize = async (sourceUri?: string, sourceImageData?: string) => {
     const target = selectedMaterial || filteredMaterials[0] || materialCatalog[0];
     if (!target) {
       toast.error('暂无可识别物料');
@@ -103,8 +103,9 @@ export default function Inbound() {
     try {
       const res = await api.post('/recognition/run', {
         scenario: 'inbound',
-        material_id: sourceUri ? undefined : target.id,
+        material_id: sourceUri || sourceImageData ? undefined : target.id,
         source_uri: sourceUri,
+        source_image_data: sourceImageData,
         operator: OPERATOR.name
       });
       const first = res.recognitionPool?.[0];
@@ -132,9 +133,14 @@ export default function Inbound() {
   const handleUploadAndRecognize = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const preview = URL.createObjectURL(file);
+    const preview = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error || new Error('Failed to read image file'));
+      reader.readAsDataURL(file);
+    });
     setUploadedPreview(preview);
-    await handleRecognize(`upload://${file.name}`);
+    await handleRecognize(undefined, preview);
     event.target.value = '';
   };
 
